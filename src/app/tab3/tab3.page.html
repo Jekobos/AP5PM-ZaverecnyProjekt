@@ -1,76 +1,16 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
-    <ion-title>Holiday Countdown</ion-title>
+    <ion-title>Progress</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <div class="page-content">
-    <section aria-labelledby="holidays-heading" [attr.aria-busy]="loading()">
-      <h2 id="holidays-heading">How many days until…</h2>
-      <p>Select a Czech holiday to see the number of remaining calendar days.</p>
-
-      <ion-button [disabled]="loading()" (click)="loadHolidays()">
-        {{ loading() ? 'Loading…' : 'Reload' }}
-      </ion-button>
-
-      @if (loading()) {
-        <div class="state-message" role="status">
-          <ion-spinner aria-hidden="true"></ion-spinner>
-          <p>Loading holidays…</p>
-        </div>
-      } @else if (errorMessage()) {
-        <p class="state-message error-message" role="alert">{{ errorMessage() }}</p>
-      } @else if (holidays().length === 0) {
-        <p class="state-message">No upcoming holidays for the selected period.</p>
-      } @else {
-        <ion-select
-          label="Select a holiday"
-          label-placement="stacked"
-          interface="alert"
-          cancel-text="Cancel"
-          ok-text="Select"
-          [value]="selectedId()"
-          (ionChange)="selectedId.set($event.detail.value)"
-        >
-          @for (holiday of holidays(); track holiday.id) {
-            <ion-select-option [value]="holiday.id">
-              {{ holiday.startDate | date: 'MMM d, y' }} – {{ holidayName(holiday) }}
-            </ion-select-option>
-          }
-        </ion-select>
-
-        @if (selectedHoliday(); as holiday) {
-          <ion-card>
-            <ion-card-header>
-              <ion-card-title>{{ holidayName(holiday) }}</ion-card-title>
-            </ion-card-header>
-            <ion-card-content>
-              <p>{{ holiday.startDate | date: 'MMM d, y' }}</p>
-              <div aria-live="polite">
-                <p class="countdown-value">{{ remainingDays() }}</p>
-                @if (remainingDays() === 0) {
-                  <p>The holiday is today!</p>
-                } @else {
-                  <p>Days until the holiday</p>
-                }
-              </div>
-              <p>Counted as of {{ today() | date: 'MMM d, y' }}.</p>
-            </ion-card-content>
-          </ion-card>
-        }
-      }
-    </section>
-
-    <section>
-      <h2>About the App</h2>
-      <p>Author: Jakub Doleček</p>
-      <p>AP5PM 2026 – CounterApp</p>
-      <p>
-        Data source:
-        <a href="https://www.openholidaysapi.org/en/">OpenHolidays API</a>
-        (<a href="https://www.openholidaysapi.org/en/faq/">ODbL license</a>).
-      </p>
-    </section>
-  </div>
+  @if (game.level && game.xp && game.nextLevelXp) {
+    <p>Level: {{ game.level() }}</p>
+    <p>XP: {{ game.xp() }}</p>
+    <p>Next level at {{ game.nextLevelXp() }} XP</p>
+  } @else {
+    <p>Points: {{ game.points() }}</p>
+    <p>Level and XP are unavailable.</p>
+  }
 </ion-content>

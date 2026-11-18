@@ -22,9 +22,14 @@ export const routes: Routes = [
           import('../tab2/tab2.page').then((m) => m.Tab2Page),
       },
       {
-        path: 'tab3',
+        path: 'progress',
         loadComponent: () =>
           import('../tab3/tab3.page').then((m) => m.Tab3Page),
+      },
+      {
+        path: 'tab3',
+        redirectTo: 'progress',
+        pathMatch: 'full',
       },
       {
         path: '',
