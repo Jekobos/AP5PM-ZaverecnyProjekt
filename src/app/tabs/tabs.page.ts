@@ -8,8 +8,8 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
-  calculatorOutline,
   informationCircleOutline,
+  leafOutline,
   timeOutline,
 } from 'ionicons/icons';
 
@@ -24,8 +24,8 @@ export class TabsPage {
 
   constructor() {
     addIcons({
-      calculatorOutline,
       informationCircleOutline,
+      leafOutline,
       timeOutline,
     });
   }

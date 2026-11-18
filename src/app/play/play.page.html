@@ -1,0 +1,10 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-title>Play</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  <p aria-live="polite">Points: {{ game.points() }}</p>
+  <ion-button (click)="game.tapMycelium()">Tap the mycelium</ion-button>
+</ion-content>

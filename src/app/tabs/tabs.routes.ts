@@ -7,9 +7,14 @@ export const routes: Routes = [
     component: TabsPage,
     children: [
       {
-        path: 'tab1',
+        path: 'play',
         loadComponent: () =>
-          import('../tab1/tab1.page').then((m) => m.Tab1Page),
+          import('../play/play.page').then((m) => m.PlayPage),
+      },
+      {
+        path: 'tab1',
+        redirectTo: 'play',
+        pathMatch: 'full',
       },
       {
         path: 'tab2',
@@ -23,14 +28,14 @@ export const routes: Routes = [
       },
       {
         path: '',
-        redirectTo: '/tabs/tab1',
+        redirectTo: 'play',
         pathMatch: 'full',
       },
     ],
   },
   {
     path: '',
-    redirectTo: '/tabs/tab1',
+    redirectTo: '/tabs/play',
     pathMatch: 'full',
   },
 ];
