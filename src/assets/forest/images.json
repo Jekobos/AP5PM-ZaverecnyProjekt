@@ -1,0 +1,73 @@
+{
+  "clickImage": "assets/forest/1.png",
+  "gnome": {
+    "name": "Forest Gnome",
+    "image": "assets/forest/3.png",
+    "description": "Automatically taps the shroom while the game is active.",
+    "basePrice": 60,
+    "pointsPerClick": 1,
+    "clicksPerSecond": 1
+  },
+  "shopItems": [
+    {
+      "id": "stronger-hyphae",
+      "name": "Stronger Hyphae",
+      "image": "assets/forest/2.png",
+      "category": "upgrade",
+      "effect": "tapMultiplier",
+      "value": 1,
+      "basePrice": 10,
+      "description": "Increases the manual tap multiplier by 1."
+    },
+    {
+      "id": "spore-aura",
+      "name": "Spore Aura",
+      "image": "assets/forest/4.png",
+      "category": "upgrade",
+      "effect": "gnomePower",
+      "value": 1,
+      "basePrice": 90,
+      "description": "Adds an aura to the shroom and gives each gnome 1 more point per tap."
+    },
+    {
+      "id": "gnome-house",
+      "name": "Gnome House",
+      "image": "assets/forest/7.png",
+      "category": "upgrade",
+      "effect": "gnomeSpeed",
+      "value": 1,
+      "basePrice": 100,
+      "description": "Gives each gnome 1 more tap per second."
+    },
+    {
+      "id": "fallen-log",
+      "name": "Living Bush",
+      "image": "assets/forest/8.png",
+      "category": "building",
+      "effect": "passiveIncome",
+      "value": 3,
+      "basePrice": 40,
+      "description": "Produces 3 points per second while the game is active."
+    },
+    {
+      "id": "elder-tree",
+      "name": "Elder Tree",
+      "image": "assets/forest/6.png",
+      "category": "building",
+      "effect": "passiveIncome",
+      "value": 6,
+      "basePrice": 80,
+      "description": "Produces 6 points per second while the game is active."
+    },
+    {
+      "id": "forest-grove",
+      "name": "Ancient Grove",
+      "image": "assets/forest/5.png",
+      "category": "building",
+      "effect": "passiveIncome",
+      "value": 10,
+      "basePrice": 120,
+      "description": "Produces 10 points per second while the game is active."
+    }
+  ]
+}

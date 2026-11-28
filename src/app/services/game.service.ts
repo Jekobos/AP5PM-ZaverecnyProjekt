@@ -1,6 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { App } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
+import forestImages from '../../assets/forest/images.json';
 import { FirebaseAuthService } from './firebase-auth.service';
 import { FirebaseProgressService } from './firebase-progress.service';
 
@@ -9,34 +10,23 @@ const guestSaveOwnerKey = 'mycelium-progress-guest-owner';
 const cloudSaveDelay = 5000;
 const cloudStartupWait = 3000;
 const xpPerLevel = 100;
-const gnomeBasePrice = 60;
 
-const shopCatalog = [
-  {
-    id: 'stronger-hyphae',
-    name: 'Stronger Hyphae',
-    category: 'upgrade',
-    basePrice: 10,
-    tapBonus: 1,
-  },
-  {
-    id: 'fallen-log',
-    name: 'Fallen Log',
-    category: 'building',
-    basePrice: 40,
-    tapBonus: 3,
-  },
-  {
-    id: 'forest-grove',
-    name: 'Forest Grove',
-    category: 'building',
-    basePrice: 120,
-    tapBonus: 10,
-  },
-] as const;
+type ShopEffect = 'tapMultiplier' | 'gnomePower' | 'gnomeSpeed' | 'passiveIncome';
 
-type ShopItemId = (typeof shopCatalog)[number]['id'];
-type OwnedItems = Partial<Record<ShopItemId, number>>;
+type ShopCatalogItem = {
+  id: string;
+  name: string;
+  image: string;
+  category: 'upgrade' | 'building';
+  effect: ShopEffect;
+  value: number;
+  basePrice: number;
+  description: string;
+};
+
+const shopCatalog = forestImages.shopItems as ShopCatalogItem[];
+
+type OwnedItems = Partial<Record<string, number>>;
 type CloudSaveStatus = 'signed-out' | 'pending' | 'saving' | 'saved' | 'error';
 
 type GameProgress = {
@@ -80,21 +70,32 @@ export class GameService {
   readonly xp = this.totalPoints;
   readonly level = computed(() => 1 + Math.floor(this.xp() / xpPerLevel));
   readonly nextLevelXp = computed(() => this.level() * xpPerLevel);
+  readonly gnome = forestImages.gnome;
   readonly gnomeCount = computed(() => this.progress().gnomeCount);
-  readonly gnomePrice = computed(() => gnomeBasePrice * (this.gnomeCount() + 1));
+  readonly gnomePrice = computed(() => this.gnome.basePrice * (this.gnomeCount() + 1));
 
   readonly shopItems = computed(() => {
     const { ownedItems } = this.progress();
     return shopCatalog.map((item) => {
       const owned = ownedItems[item.id] ?? 0;
-      return { ...item, owned, price: item.basePrice * (owned + 1) };
+      return {
+        ...item,
+        owned,
+        price: item.basePrice * (owned + 1),
+        tapBonus: item.effect === 'tapMultiplier' ? item.value : 0,
+      };
     });
   });
 
-  readonly pointsPerTap = computed(() =>
-    this.shopItems().reduce((points, item) => points + item.owned * item.tapBonus, 1),
+  readonly pointsPerTap = computed(() => 1 + this.effectTotal('tapMultiplier'));
+  readonly gnomePointsPerClick = computed(() => this.gnome.pointsPerClick + this.effectTotal('gnomePower'));
+  readonly gnomeClicksPerSecond = computed(() => this.gnome.clicksPerSecond + this.effectTotal('gnomeSpeed'));
+  readonly gnomePointsPerSecond = computed(() =>
+    this.gnomeCount() * this.gnomeClicksPerSecond() * this.gnomePointsPerClick(),
   );
-  readonly pointsPerSecond = computed(() => this.gnomeCount() * this.pointsPerTap());
+  readonly passivePointsPerSecond = computed(() => this.effectTotal('passiveIncome'));
+  readonly pointsPerSecond = computed(() => this.gnomePointsPerSecond() + this.passivePointsPerSecond());
+  readonly auraActive = computed(() => this.gnomePointsPerClick() > this.gnome.pointsPerClick);
 
   constructor() {
     const onOnline = () => {
@@ -135,6 +136,7 @@ export class GameService {
       ownedItems: { ...progress.ownedItems, [item.id]: item.owned + 1 },
     });
     this.save();
+    this.updateProductionTimer();
     return true;
   }
 
@@ -269,11 +271,18 @@ export class GameService {
     };
   }
 
+  private effectTotal(effect: ShopEffect): number {
+    const { ownedItems } = this.progress();
+    return shopCatalog
+      .filter((item) => item.effect === effect)
+      .reduce((total, item) => total + (ownedItems[item.id] ?? 0) * item.value, 0);
+  }
+
   private earnPoints(earnedPoints: number): void {
     this.progress.update((progress) => ({
       ...progress,
-      points: progress.points + earnedPoints,
-      totalPoints: progress.totalPoints + earnedPoints,
+      points: Math.min(Number.MAX_SAFE_INTEGER, progress.points + earnedPoints),
+      totalPoints: Math.min(Number.MAX_SAFE_INTEGER, progress.totalPoints + earnedPoints),
     }));
     this.save();
   }
@@ -311,7 +320,7 @@ export class GameService {
   }
 
   private updateProductionTimer(): void {
-    if (this.appActive && !this.progressLoading() && this.gnomeCount() > 0) {
+    if (this.appActive && !this.progressLoading() && this.pointsPerSecond() > 0) {
       this.productionTimer ??= setInterval(() => this.earnPoints(this.pointsPerSecond()), 1000);
     } else if (this.productionTimer !== undefined) {
       clearInterval(this.productionTimer);
