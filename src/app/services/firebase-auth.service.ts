@@ -1,31 +1,39 @@
 import { Injectable, signal } from '@angular/core';
-import { signInAnonymously } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut as signOutOfFirebase,
+} from 'firebase/auth';
 import { firebaseAuth } from '../firebase.client';
 
 @Injectable({ providedIn: 'root' })
 export class FirebaseAuthService {
-    private readonly userIdState = signal<string | null>(null);
-    private signInPromise: Promise<string> | null = null;
-    readonly userId = this.userIdState.asReadonly();
+  private readonly userIdState = signal<string | null>(null);
+  readonly userId = this.userIdState.asReadonly();
 
-    private async signIn(): Promise<string> {
-        await firebaseAuth.authStateReady();
+  async initialize(): Promise<void> {
+    await firebaseAuth.authStateReady();
+    this.userIdState.set(firebaseAuth.currentUser?.uid ?? null);
+  }
 
-        let user = firebaseAuth.currentUser;
-        if (user === null) {
-            const result = await signInAnonymously(firebaseAuth);
-            user = result.user;
-        }
+  watchUser(listener: (uid: string | null) => void): () => void {
+    return onAuthStateChanged(firebaseAuth, (user) => {
+      const uid = user?.uid ?? null;
+      this.userIdState.set(uid);
+      listener(uid);
+    });
+  }
 
-        this.userIdState.set(user.uid);
-        return user.uid;
-    }
+  async register(email: string, password: string): Promise<void> {
+    await createUserWithEmailAndPassword(firebaseAuth, email.trim(), password);
+  }
 
-    initialize(): Promise<string> {
-        if (this.signInPromise === null) {
-            this.signInPromise = this.signIn();
-        }
+  async signIn(email: string, password: string): Promise<void> {
+    await signInWithEmailAndPassword(firebaseAuth, email.trim(), password);
+  }
 
-        return this.signInPromise;
-    }
+  signOut(): Promise<void> {
+    return signOutOfFirebase(firebaseAuth);
+  }
 }

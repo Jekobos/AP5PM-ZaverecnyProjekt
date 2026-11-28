@@ -1,8 +1,13 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { App } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
+import { FirebaseAuthService } from './firebase-auth.service';
+import { FirebaseProgressService } from './firebase-progress.service';
 
 const gameSaveKey = 'mycelium-progress';
+const guestSaveOwnerKey = 'mycelium-progress-guest-owner';
+const cloudSaveDelay = 5000;
+const cloudStartupWait = 3000;
 const xpPerLevel = 100;
 const gnomeBasePrice = 60;
 
@@ -32,28 +37,44 @@ const shopCatalog = [
 
 type ShopItemId = (typeof shopCatalog)[number]['id'];
 type OwnedItems = Partial<Record<ShopItemId, number>>;
+type CloudSaveStatus = 'signed-out' | 'pending' | 'saving' | 'saved' | 'error';
 
 type GameProgress = {
   points: number;
   totalPoints: number;
   ownedItems: OwnedItems;
   gnomeCount: number;
+  updatedAt: number;
+};
+
+const emptyProgress: GameProgress = {
+  points: 0,
+  totalPoints: 0,
+  ownedItems: {},
+  gnomeCount: 0,
+  updatedAt: 0,
 };
 
 @Injectable({ providedIn: 'root' })
 export class GameService {
   private readonly destroyRef = inject(DestroyRef);
-  private readonly progress = signal<GameProgress>({
-    points: 0,
-    totalPoints: 0,
-    ownedItems: {},
-    gnomeCount: 0,
-  });
+  private readonly auth = inject(FirebaseAuthService);
+  private readonly firebaseProgress = inject(FirebaseProgressService);
+  private readonly progress = signal<GameProgress>(emptyProgress);
+  private readonly loadingState = signal(true);
+  private readonly cloudSaveState = signal<CloudSaveStatus>('signed-out');
+  private loadPromise?: Promise<void>;
   private saveQueue = Promise.resolve();
-  private appStateSetup?: Promise<void>;
+  private playerId?: string | null;
+  private playerSession = 0;
+  private waitingForCloud = false;
+  private cloudSaveRequest?: Promise<void>;
+  private cloudSaveTimer?: ReturnType<typeof setTimeout>;
   private appActive = false;
   private productionTimer?: ReturnType<typeof setInterval>;
 
+  readonly progressLoading = this.loadingState.asReadonly();
+  readonly cloudSaveStatus = this.cloudSaveState.asReadonly();
   readonly points = computed(() => this.progress().points);
   readonly totalPoints = computed(() => this.progress().totalPoints);
   readonly xp = this.totalPoints;
@@ -75,52 +96,36 @@ export class GameService {
   );
   readonly pointsPerSecond = computed(() => this.gnomeCount() * this.pointsPerTap());
 
-  async load(): Promise<void> {
-    try {
-      const { value } = await Preferences.get({ key: gameSaveKey });
-      if (value === null) {
-        return;
+  constructor() {
+    const onOnline = () => {
+      if (this.cloudSaveStatus() === 'error') {
+        void this.retryCloudSave();
+      } else {
+        this.scheduleCloudSave();
       }
+    };
+    window.addEventListener('online', onOnline);
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('online', onOnline);
+      clearTimeout(this.cloudSaveTimer);
+    });
+  }
 
-      const save = JSON.parse(value) as Partial<GameProgress> | null;
-      const points = save?.points ?? 0;
-      if (!Number.isSafeInteger(points) || points < 0) {
-        return;
-      }
-
-      const totalPoints = save?.totalPoints ?? points;
-      const gnomeCount = save?.gnomeCount ?? 0;
-      const ownedItems: OwnedItems = {};
-      for (const { id } of shopCatalog) {
-        const quantity = save?.ownedItems?.[id] ?? 0;
-        if (Number.isSafeInteger(quantity) && quantity > 0) {
-          ownedItems[id] = quantity;
-        }
-      }
-
-      this.progress.set({
-        points,
-        totalPoints: Number.isSafeInteger(totalPoints) && totalPoints >= points ? totalPoints : points,
-        ownedItems,
-        gnomeCount: Number.isSafeInteger(gnomeCount) && gnomeCount >= 0 ? gnomeCount : 0,
-      });
-    } catch (error) {
-      console.error('Could not load game progress.', error);
-    } finally {
-      this.appStateSetup ??= this.watchAppState();
-      await this.appStateSetup;
-      this.updateProductionTimer();
-    }
+  load(): Promise<void> {
+    this.loadPromise ??= this.initialize();
+    return this.loadPromise;
   }
 
   tapMycelium(): void {
-    this.earnPoints(this.pointsPerTap());
+    if (!this.progressLoading()) {
+      this.earnPoints(this.pointsPerTap());
+    }
   }
 
   buyItem(itemId: string): boolean {
     const item = this.shopItems().find((candidate) => candidate.id === itemId);
     const progress = this.progress();
-    if (!item || progress.points < item.price) {
+    if (this.progressLoading() || !item || progress.points < item.price) {
       return false;
     }
 
@@ -136,7 +141,7 @@ export class GameService {
   buyGnome(): boolean {
     const progress = this.progress();
     const price = this.gnomePrice();
-    if (progress.points < price) {
+    if (this.progressLoading() || progress.points < price) {
       return false;
     }
 
@@ -148,6 +153,120 @@ export class GameService {
     this.save();
     this.updateProductionTimer();
     return true;
+  }
+
+  retryCloudSave(): Promise<void> {
+    const uid = this.playerId;
+    if (!uid || this.destroyRef.destroyed) {
+      return Promise.resolve();
+    }
+
+    clearTimeout(this.cloudSaveTimer);
+    this.cloudSaveTimer = undefined;
+    this.cloudSaveRequest ??= this.syncCloud(uid, this.playerSession);
+    return this.cloudSaveRequest;
+  }
+
+  private async initialize(): Promise<void> {
+    await this.watchAppState();
+    if (this.destroyRef.destroyed) {
+      return;
+    }
+
+    await new Promise<void>((resolve) => {
+      const unsubscribe = this.auth.watchUser((uid) => {
+        if (uid !== this.playerId) {
+          void this.loadPlayer(uid).finally(resolve);
+        }
+      });
+      this.destroyRef.onDestroy(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+
+  private async loadPlayer(uid: string | null): Promise<void> {
+    const session = ++this.playerSession;
+    this.playerId = uid;
+    this.waitingForCloud = uid !== null;
+    this.loadingState.set(true);
+    this.progress.set(emptyProgress);
+    this.cloudSaveState.set(uid === null ? 'signed-out' : 'pending');
+    clearTimeout(this.cloudSaveTimer);
+    this.cloudSaveTimer = undefined;
+    this.cloudSaveRequest = undefined;
+    this.updateProductionTimer();
+
+    try {
+      await this.saveQueue;
+      const { value } = await Preferences.get({ key: this.localSaveKey(uid) });
+      const cached = value === null ? undefined : this.readProgress(JSON.parse(value));
+      const saved = cached ?? (uid === null ? undefined : await this.loadGuestProgress(uid, session));
+      if (this.isCurrentSession(session)) {
+        this.waitingForCloud = uid !== null && !cached;
+        this.progress.set(saved ?? emptyProgress);
+      }
+    } catch (error) {
+      console.error('Could not load local game progress.', error);
+    }
+
+    if (!this.isCurrentSession(session)) {
+      return;
+    }
+    if (uid !== null) {
+      await this.syncOnStartup();
+    }
+    if (this.isCurrentSession(session) && !this.waitingForCloud) {
+      this.loadingState.set(false);
+      this.updateProductionTimer();
+    }
+  }
+
+  private async loadGuestProgress(uid: string, session: number): Promise<GameProgress | undefined> {
+    const { value: guestSave } = await Preferences.get({ key: gameSaveKey });
+    const { value: owner } = await Preferences.get({ key: guestSaveOwnerKey });
+    if (guestSave === null || (owner !== null && owner !== uid) || !this.isCurrentSession(session)) {
+      return;
+    }
+
+    const guest = this.readProgress(JSON.parse(guestSave));
+    if (guest && guest.totalPoints > 0) {
+      await Preferences.set({ key: guestSaveOwnerKey, value: uid });
+      return { ...guest, updatedAt: 0 };
+    }
+    return undefined;
+  }
+
+  private localSaveKey(uid: string | null): string {
+    return uid === null ? gameSaveKey : `${gameSaveKey}:${uid}`;
+  }
+
+  private readProgress(value: unknown): GameProgress | undefined {
+    const save = value as Partial<GameProgress> | null;
+    const points = save?.points ?? 0;
+    if (!Number.isSafeInteger(points) || points < 0) {
+      return;
+    }
+
+    const totalPoints = save?.totalPoints ?? points;
+    const gnomeCount = save?.gnomeCount ?? 0;
+    const updatedAt = save?.updatedAt ?? 0;
+    const ownedItems: OwnedItems = {};
+    for (const { id } of shopCatalog) {
+      const quantity = save?.ownedItems?.[id] ?? 0;
+      if (Number.isSafeInteger(quantity) && quantity > 0) {
+        ownedItems[id] = quantity;
+      }
+    }
+
+    return {
+      points,
+      totalPoints: Number.isSafeInteger(totalPoints) && totalPoints >= points ? totalPoints : points,
+      ownedItems,
+      gnomeCount: Number.isSafeInteger(gnomeCount) && gnomeCount >= 0 ? gnomeCount : 0,
+      updatedAt: Number.isSafeInteger(updatedAt) && updatedAt >= 0 ? updatedAt : 0,
+    };
   }
 
   private earnPoints(earnedPoints: number): void {
@@ -192,7 +311,7 @@ export class GameService {
   }
 
   private updateProductionTimer(): void {
-    if (this.appActive && this.gnomeCount() > 0) {
+    if (this.appActive && !this.progressLoading() && this.gnomeCount() > 0) {
       this.productionTimer ??= setInterval(() => this.earnPoints(this.pointsPerSecond()), 1000);
     } else if (this.productionTimer !== undefined) {
       clearInterval(this.productionTimer);
@@ -201,9 +320,87 @@ export class GameService {
   }
 
   private save(): void {
+    this.progress.update((progress) => ({
+      ...progress,
+      updatedAt: Math.max(Date.now(), progress.updatedAt + 1),
+    }));
+    this.saveLocal();
+    this.scheduleCloudSave();
+  }
+
+  private saveLocal(): void {
+    const key = this.localSaveKey(this.playerId ?? null);
     const value = JSON.stringify(this.progress());
     this.saveQueue = this.saveQueue
-      .then(() => Preferences.set({ key: gameSaveKey, value }))
-      .catch((error) => console.error('Could not save game progress.', error));
+      .then(() => Preferences.set({ key, value }))
+      .catch((error) => console.error('Could not save local game progress.', error));
+  }
+
+  private scheduleCloudSave(): void {
+    if (!this.playerId || this.progressLoading() || this.destroyRef.destroyed
+      || this.cloudSaveRequest || this.cloudSaveTimer !== undefined) {
+      return;
+    }
+
+    if (this.cloudSaveStatus() !== 'error') {
+      this.cloudSaveState.set('pending');
+    }
+    this.cloudSaveTimer = setTimeout(() => void this.retryCloudSave(), cloudSaveDelay);
+  }
+
+  private async syncOnStartup(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, cloudStartupWait);
+    });
+    await Promise.race([this.retryCloudSave(), deadline]);
+    clearTimeout(timer);
+  }
+
+  private async syncCloud(uid: string, session: number): Promise<void> {
+    const snapshot = this.progress();
+    let savedAt: number | undefined;
+    this.cloudSaveState.set('saving');
+
+    try {
+      const stored = await this.firebaseProgress.sync(uid, snapshot);
+      if (!this.isCurrentSession(session)) {
+        return;
+      }
+
+      const saved = stored ? this.readProgress(stored) : snapshot;
+      if (!saved) {
+        throw new Error('Invalid cloud game progress.');
+      }
+
+      savedAt = saved.updatedAt;
+      const restored = stored && savedAt >= this.progress().updatedAt;
+      if (restored) {
+        this.progress.set(saved);
+      }
+      if (restored || this.waitingForCloud) {
+        this.saveLocal();
+      }
+      this.waitingForCloud = false;
+      this.loadingState.set(false);
+      this.updateProductionTimer();
+      this.cloudSaveState.set('saved');
+    } catch (error) {
+      if (this.isCurrentSession(session)) {
+        this.cloudSaveState.set('error');
+        console.error('Could not save game progress to Firestore.', error);
+      }
+    } finally {
+      if (this.isCurrentSession(session)) {
+        this.cloudSaveRequest = undefined;
+        if (savedAt !== undefined && this.progress().updatedAt > savedAt) {
+          this.scheduleCloudSave();
+        }
+      }
+    }
+  }
+
+  private isCurrentSession(session: number): boolean {
+    return session === this.playerSession && !this.destroyRef.destroyed;
   }
 }
