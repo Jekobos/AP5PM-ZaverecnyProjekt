@@ -17,9 +17,14 @@ export const routes: Routes = [
         pathMatch: 'full',
       },
       {
-        path: 'tab2',
+        path: 'shop',
         loadComponent: () =>
           import('../tab2/tab2.page').then((m) => m.Tab2Page),
+      },
+      {
+        path: 'tab2',
+        redirectTo: 'shop',
+        pathMatch: 'full',
       },
       {
         path: 'progress',

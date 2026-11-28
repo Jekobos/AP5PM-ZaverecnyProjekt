@@ -8,9 +8,9 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  cartOutline,
   informationCircleOutline,
   leafOutline,
-  timeOutline,
 } from 'ionicons/icons';
 
 @Component({
@@ -24,9 +24,9 @@ export class TabsPage {
 
   constructor() {
     addIcons({
+      cartOutline,
       informationCircleOutline,
       leafOutline,
-      timeOutline,
     });
   }
 }
