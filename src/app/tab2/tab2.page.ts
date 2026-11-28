@@ -23,7 +23,11 @@ type ShopItem = {
 type ShopGame = {
   readonly points: Signal<number>;
   readonly shopItems?: Signal<readonly ShopItem[]>;
+  readonly gnomeCount?: Signal<number>;
+  readonly gnomePrice?: Signal<number>;
+  readonly pointsPerSecond?: Signal<number>;
   buyItem?(itemId: string): boolean;
+  buyGnome?(): boolean;
 };
 
 @Component({
@@ -39,6 +43,13 @@ export class Tab2Page {
     const purchased = this.game.buyItem?.(item.id);
     this.purchaseMessage.set(
       purchased ? `Purchased ${item.name}.` : `Could not buy ${item.name}.`,
+    );
+  }
+
+  buyGnome(): void {
+    const purchased = this.game.buyGnome?.();
+    this.purchaseMessage.set(
+      purchased ? 'Purchased a forest gnome.' : 'Could not buy a forest gnome.',
     );
   }
 }

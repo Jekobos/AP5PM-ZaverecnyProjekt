@@ -5,6 +5,9 @@
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <p aria-live="polite">Points: {{ game.points() }}</p>
+  @let automaticPoints = game.pointsPerSecond?.() ?? 0;
+  <p [attr.aria-live]="automaticPoints > 0 ? 'off' : 'polite'">Points: {{ game.points() }}</p>
+  <p>Points per tap: {{ game.pointsPerTap?.() ?? 1 }}</p>
+  <p>Automatic points per second: {{ automaticPoints }}</p>
   <ion-button (click)="game.tapMycelium()">Tap the mycelium</ion-button>
 </ion-content>

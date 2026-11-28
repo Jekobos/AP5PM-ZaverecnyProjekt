@@ -31,6 +31,30 @@
           </ion-button>
         </ion-item>
       }
+
+      @if (game.gnomeCount && game.gnomePrice && game.pointsPerSecond && game.buyGnome) {
+        @let price = game.gnomePrice();
+        <ion-item>
+          <ion-label>
+            <h2>Forest Gnome</h2>
+            <p>One automatic tap per second per gnome.</p>
+            <p>Price: {{ price }} points · Owned: {{ game.gnomeCount() }}</p>
+            <p>Automatic points per second: {{ game.pointsPerSecond() }}</p>
+            @if (game.points() < price) {
+              <p>Points still needed: {{ price - game.points() }}</p>
+            }
+          </ion-label>
+
+          <ion-button
+            slot="end"
+            aria-label="Buy Forest Gnome"
+            [disabled]="game.points() < price"
+            (click)="buyGnome()"
+          >
+            Buy
+          </ion-button>
+        </ion-item>
+      }
     </ion-list>
   } @else {
     <p>The shop is currently unavailable.</p>
