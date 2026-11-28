@@ -1,8 +1,10 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { App } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
 
 const gameSaveKey = 'mycelium-progress';
 const xpPerLevel = 100;
+const gnomeBasePrice = 60;
 
 const shopCatalog = [
   {
@@ -35,22 +37,30 @@ type GameProgress = {
   points: number;
   totalPoints: number;
   ownedItems: OwnedItems;
+  gnomeCount: number;
 };
 
 @Injectable({ providedIn: 'root' })
 export class GameService {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly progress = signal<GameProgress>({
     points: 0,
     totalPoints: 0,
     ownedItems: {},
+    gnomeCount: 0,
   });
   private saveQueue = Promise.resolve();
+  private appStateSetup?: Promise<void>;
+  private appActive = false;
+  private productionTimer?: ReturnType<typeof setInterval>;
 
   readonly points = computed(() => this.progress().points);
   readonly totalPoints = computed(() => this.progress().totalPoints);
   readonly xp = this.totalPoints;
   readonly level = computed(() => 1 + Math.floor(this.xp() / xpPerLevel));
   readonly nextLevelXp = computed(() => this.level() * xpPerLevel);
+  readonly gnomeCount = computed(() => this.progress().gnomeCount);
+  readonly gnomePrice = computed(() => gnomeBasePrice * (this.gnomeCount() + 1));
 
   readonly shopItems = computed(() => {
     const { ownedItems } = this.progress();
@@ -63,6 +73,7 @@ export class GameService {
   readonly pointsPerTap = computed(() =>
     this.shopItems().reduce((points, item) => points + item.owned * item.tapBonus, 1),
   );
+  readonly pointsPerSecond = computed(() => this.gnomeCount() * this.pointsPerTap());
 
   async load(): Promise<void> {
     try {
@@ -78,6 +89,7 @@ export class GameService {
       }
 
       const totalPoints = save?.totalPoints ?? points;
+      const gnomeCount = save?.gnomeCount ?? 0;
       const ownedItems: OwnedItems = {};
       for (const { id } of shopCatalog) {
         const quantity = save?.ownedItems?.[id] ?? 0;
@@ -90,20 +102,19 @@ export class GameService {
         points,
         totalPoints: Number.isSafeInteger(totalPoints) && totalPoints >= points ? totalPoints : points,
         ownedItems,
+        gnomeCount: Number.isSafeInteger(gnomeCount) && gnomeCount >= 0 ? gnomeCount : 0,
       });
     } catch (error) {
       console.error('Could not load game progress.', error);
+    } finally {
+      this.appStateSetup ??= this.watchAppState();
+      await this.appStateSetup;
+      this.updateProductionTimer();
     }
   }
 
   tapMycelium(): void {
-    const earnedPoints = this.pointsPerTap();
-    this.progress.update((progress) => ({
-      ...progress,
-      points: progress.points + earnedPoints,
-      totalPoints: progress.totalPoints + earnedPoints,
-    }));
-    this.save();
+    this.earnPoints(this.pointsPerTap());
   }
 
   buyItem(itemId: string): boolean {
@@ -120,6 +131,73 @@ export class GameService {
     });
     this.save();
     return true;
+  }
+
+  buyGnome(): boolean {
+    const progress = this.progress();
+    const price = this.gnomePrice();
+    if (progress.points < price) {
+      return false;
+    }
+
+    this.progress.set({
+      ...progress,
+      points: progress.points - price,
+      gnomeCount: progress.gnomeCount + 1,
+    });
+    this.save();
+    this.updateProductionTimer();
+    return true;
+  }
+
+  private earnPoints(earnedPoints: number): void {
+    this.progress.update((progress) => ({
+      ...progress,
+      points: progress.points + earnedPoints,
+      totalPoints: progress.totalPoints + earnedPoints,
+    }));
+    this.save();
+  }
+
+  private async watchAppState(): Promise<void> {
+    let stateChanged = false;
+    try {
+      const listener = await App.addListener('appStateChange', ({ isActive }) => {
+        stateChanged = true;
+        this.setAppActive(isActive);
+      });
+
+      if (this.destroyRef.destroyed) {
+        await listener.remove();
+        return;
+      }
+
+      this.destroyRef.onDestroy(() => {
+        this.setAppActive(false);
+        void listener.remove();
+      });
+
+      const { isActive } = await App.getState();
+      if (!stateChanged) {
+        this.setAppActive(isActive);
+      }
+    } catch (error) {
+      console.error('Could not track app activity.', error);
+    }
+  }
+
+  private setAppActive(isActive: boolean): void {
+    this.appActive = isActive && !this.destroyRef.destroyed;
+    this.updateProductionTimer();
+  }
+
+  private updateProductionTimer(): void {
+    if (this.appActive && this.gnomeCount() > 0) {
+      this.productionTimer ??= setInterval(() => this.earnPoints(this.pointsPerSecond()), 1000);
+    } else if (this.productionTimer !== undefined) {
+      clearInterval(this.productionTimer);
+      this.productionTimer = undefined;
+    }
   }
 
   private save(): void {
