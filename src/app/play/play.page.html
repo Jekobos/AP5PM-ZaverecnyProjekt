@@ -1,0 +1,51 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-title>Play</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  @let automaticPoints = game.pointsPerSecond();
+  <p [attr.aria-live]="automaticPoints > 0 ? 'off' : 'polite'">Points: {{ game.points() }}</p>
+  <p>Points per tap: {{ game.pointsPerTap() }}</p>
+  <p>Automatic points per second: {{ automaticPoints }}</p>
+
+  <ion-card [color]="game.auraActive() ? 'warning' : undefined" class="ion-no-margin">
+    <ion-card-content class="ion-text-center">
+      <button
+        type="button"
+        aria-label="Tap the shroom"
+        [disabled]="game.progressLoading()"
+        (click)="game.tapMycelium()"
+      >
+        <img [src]="photoUrl() ?? defaultImage" width="240" alt="" />
+      </button>
+      @if (game.auraActive()) {
+        <p>Spore Aura active</p>
+      }
+    </ion-card-content>
+  </ion-card>
+
+  @if (userId()) {
+    <input
+      #photoInput
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      (change)="selectPhoto(photoInput)"
+      hidden
+    />
+    <ion-button [disabled]="photoBusy()" (click)="photoInput.click()">Choose photo</ion-button>
+    <ion-button [disabled]="photoBusy()" (click)="takePhoto()">Take photo</ion-button>
+    @if (photoUrl()) {
+      <ion-button fill="clear" [disabled]="photoBusy()" (click)="useDefaultPhoto()">
+        Use default image
+      </ion-button>
+    }
+  } @else {
+    <ion-button fill="clear" routerLink="/tabs/progress">Sign in to add a photo</ion-button>
+  }
+
+  @if (photoError()) {
+    <p role="alert">{{ photoError() }}</p>
+  }
+</ion-content>

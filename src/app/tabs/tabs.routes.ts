@@ -7,30 +7,45 @@ export const routes: Routes = [
     component: TabsPage,
     children: [
       {
-        path: 'tab1',
+        path: 'play',
         loadComponent: () =>
-          import('../tab1/tab1.page').then((m) => m.Tab1Page),
+          import('../play/play.page').then((m) => m.PlayPage),
       },
       {
-        path: 'tab2',
+        path: 'tab1',
+        redirectTo: 'play',
+        pathMatch: 'full',
+      },
+      {
+        path: 'shop',
         loadComponent: () =>
           import('../tab2/tab2.page').then((m) => m.Tab2Page),
       },
       {
-        path: 'tab3',
+        path: 'tab2',
+        redirectTo: 'shop',
+        pathMatch: 'full',
+      },
+      {
+        path: 'progress',
         loadComponent: () =>
           import('../tab3/tab3.page').then((m) => m.Tab3Page),
       },
       {
+        path: 'tab3',
+        redirectTo: 'progress',
+        pathMatch: 'full',
+      },
+      {
         path: '',
-        redirectTo: '/tabs/tab1',
+        redirectTo: 'play',
         pathMatch: 'full',
       },
     ],
   },
   {
     path: '',
-    redirectTo: '/tabs/tab1',
+    redirectTo: '/tabs/play',
     pathMatch: 'full',
   },
 ];

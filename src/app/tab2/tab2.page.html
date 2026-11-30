@@ -1,86 +1,62 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
-    <ion-title>History</ion-title>
+    <ion-title>Shop</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  @if (authError()) {
-    <p class="state-message">{{ authError() }}</p>
-  } @else if (auth.userId(); as uid) {
-    <p class="state-message">Anonymní uživatel: {{ uid }}</p>
-  } @else {
-    <p class="state-message">Přihlašuji…</p>
-  }
-  @if (!counterService.initialized()) {
-    <div class="state-message">
-      <ion-spinner></ion-spinner>
-      <p>Loading history…</p>
-    </div>
-  } @else if (counterService.counters().length === 0) {
-    <p class="state-message">The history is empty.</p>
-  } @else {
-    <div class="summary">
-      <p class="summary-line">
-        Entries: <strong>{{ counterService.counters().length }}</strong>
-      </p>
-      <p class="summary-line">
-        Total: <strong>{{ counterService.total() }}</strong>
-      </p>
-      <p class="summary-line">
-        Average:
-        <strong>{{ counterService.average() | number: '1.0-2' }}</strong>
-      </p>
-    </div>
+  <p>Points: {{ game.points() }}</p>
+  <p role="status">{{ purchaseMessage() }}</p>
 
-    <ion-searchbar
-      placeholder="Search by name"
-      debounce="150"
-      (ionInput)="onSearchInput($event)"
-    ></ion-searchbar>
+  <ion-list>
+    @for (item of game.shopItems(); track item.id) {
+      <ion-item>
+        <ion-thumbnail slot="start">
+          <img [src]="item.image" alt="" />
+        </ion-thumbnail>
+        <ion-label class="ion-text-wrap">
+          <h2>{{ item.name }}</h2>
+          <p>{{ item.description }}</p>
+          <p>Price: {{ item.price }} points · Owned: {{ item.owned }}</p>
+          @if (game.points() < item.price) {
+            <p>Points still needed: {{ item.price - game.points() }}</p>
+          }
+        </ion-label>
 
-    <div class="history-controls">
-      <ion-select
-        label="Sort by"
-        label-placement="stacked"
-        fill="outline"
-        placeholder="Newest first"
-        (ionChange)="onSortChange($event)"
-      >
-        <ion-select-option value="name">Name</ion-select-option>
-        <ion-select-option value="value">Value</ion-select-option>
-      </ion-select>
-
-      <ion-button color="danger" fill="outline" size="small" (click)="clear()">
-        Clear all
-      </ion-button>
-    </div>
-
-    @if (visibleCounters().length === 0) {
-      <p class="state-message">No entries match your search.</p>
-    } @else {
-      <ion-list>
-        @for (counter of visibleCounters(); track counter.id) {
-          <ion-item>
-            <ion-label>
-              <h2>{{ counter.name }}</h2>
-              <p>{{ counter.createdAt | date: 'd. M. y, HH:mm' }}</p>
-            </ion-label>
-
-            <ion-note slot="end">{{ counter.value }}</ion-note>
-
-            <ion-button
-              slot="end"
-              color="danger"
-              fill="clear"
-              aria-label="Remove entry"
-              (click)="remove(counter)"
-            >
-              Remove
-            </ion-button>
-          </ion-item>
-        }
-      </ion-list>
+        <ion-button
+          slot="end"
+          [attr.aria-label]="'Buy ' + item.name"
+          [disabled]="game.progressLoading() || game.points() < item.price"
+          (click)="buy(item.id, item.name)"
+        >
+          Buy
+        </ion-button>
+      </ion-item>
     }
-  }
+
+    @let price = game.gnomePrice();
+    <ion-item>
+      <ion-thumbnail slot="start">
+        <img [src]="game.gnome.image" alt="" />
+      </ion-thumbnail>
+      <ion-label class="ion-text-wrap">
+        <h2>{{ game.gnome.name }}</h2>
+        <p>{{ game.gnome.description }}</p>
+        <p>Price: {{ price }} points · Owned: {{ game.gnomeCount() }}</p>
+        <p>Gnome points per second: {{ game.gnomePointsPerSecond() }}</p>
+        @if (game.points() < price) {
+          <p>Points still needed: {{ price - game.points() }}</p>
+        }
+      </ion-label>
+
+      <ion-button
+        slot="end"
+        [attr.aria-label]="'Buy ' + game.gnome.name"
+        [disabled]="game.progressLoading() || game.points() < price"
+        (click)="buyGnome()"
+      >
+        Buy
+      </ion-button>
+    </ion-item>
+  </ion-list>
 </ion-content>

@@ -1,76 +1,93 @@
 <ion-header [translucent]="true">
   <ion-toolbar>
-    <ion-title>Holiday Countdown</ion-title>
+    <ion-title>Progress</ion-title>
   </ion-toolbar>
 </ion-header>
 
 <ion-content [fullscreen]="true" class="ion-padding">
-  <div class="page-content">
-    <section aria-labelledby="holidays-heading" [attr.aria-busy]="loading()">
-      <h2 id="holidays-heading">How many days until…</h2>
-      <p>Select a Czech holiday to see the number of remaining calendar days.</p>
+  @let loading = game.progressLoading?.();
+  @let saveStatus = game.cloudSaveStatus?.();
 
-      <ion-button [disabled]="loading()" (click)="loadHolidays()">
-        {{ loading() ? 'Loading…' : 'Reload' }}
-      </ion-button>
+  @if (loading) {
+    @if (saveStatus !== 'error') {
+      <p role="status">Loading progress...</p>
+    }
+  } @else if (game.level && game.xp && game.nextLevelXp) {
+    <p>Level: {{ game.level() }}</p>
+    <p>XP: {{ game.xp() }}</p>
+    <p>Next level at {{ game.nextLevelXp() }} XP</p>
+  } @else {
+    <p>Points: {{ game.points() }}</p>
+    <p>Level and XP are unavailable.</p>
+  }
 
-      @if (loading()) {
-        <div class="state-message" role="status">
-          <ion-spinner aria-hidden="true"></ion-spinner>
-          <p>Loading holidays…</p>
-        </div>
-      } @else if (errorMessage()) {
-        <p class="state-message error-message" role="alert">{{ errorMessage() }}</p>
-      } @else if (holidays().length === 0) {
-        <p class="state-message">No upcoming holidays for the selected period.</p>
-      } @else {
-        <ion-select
-          label="Select a holiday"
-          label-placement="stacked"
-          interface="alert"
-          cancel-text="Cancel"
-          ok-text="Select"
-          [value]="selectedId()"
-          (ionChange)="selectedId.set($event.detail.value)"
-        >
-          @for (holiday of holidays(); track holiday.id) {
-            <ion-select-option [value]="holiday.id">
-              {{ holiday.startDate | date: 'MMM d, y' }} – {{ holidayName(holiday) }}
-            </ion-select-option>
+  <h2>Account</h2>
+
+  @if (account; as session) {
+    @if (session.userId()) {
+      <p>Signed in</p>
+      <div role="status">
+        @switch (saveStatus) {
+          @case ('pending') {
+            <p>Changes waiting to save.</p>
           }
-        </ion-select>
-
-        @if (selectedHoliday(); as holiday) {
-          <ion-card>
-            <ion-card-header>
-              <ion-card-title>{{ holidayName(holiday) }}</ion-card-title>
-            </ion-card-header>
-            <ion-card-content>
-              <p>{{ holiday.startDate | date: 'MMM d, y' }}</p>
-              <div aria-live="polite">
-                <p class="countdown-value">{{ remainingDays() }}</p>
-                @if (remainingDays() === 0) {
-                  <p>The holiday is today!</p>
-                } @else {
-                  <p>Days until the holiday</p>
-                }
-              </div>
-              <p>Counted as of {{ today() | date: 'MMM d, y' }}.</p>
-            </ion-card-content>
-          </ion-card>
+          @case ('saving') {
+            <p>Saving progress...</p>
+          }
+          @case ('saved') {
+            <p>Progress saved to your account.</p>
+          }
+          @case ('error') {
+            <p>{{ loading ? 'Could not load your saved progress.' : 'Could not save your progress to your account.' }}</p>
+          }
         }
-      }
-    </section>
+      </div>
 
-    <section>
-      <h2>About the App</h2>
-      <p>Author: Jakub Doleček</p>
-      <p>AP5PM 2026 – CounterApp</p>
-      <p>
-        Data source:
-        <a href="https://www.openholidaysapi.org/en/">OpenHolidays API</a>
-        (<a href="https://www.openholidaysapi.org/en/faq/">ODbL license</a>).
-      </p>
-    </section>
-  </div>
+      @if (saveStatus === 'error') {
+        <ion-button [disabled]="accountBusy()" (click)="game.retryCloudSave?.()">Try again</ion-button>
+      }
+
+      <ion-button [disabled]="accountBusy()" (click)="signOut()">Sign out</ion-button>
+    } @else {
+      <p>Sign in to save your progress to your account.</p>
+
+      <form #accountForm="ngForm" (ngSubmit)="submitAccount(accountForm)">
+        <ion-input
+          label="Email"
+          label-placement="stacked"
+          name="email"
+          type="email"
+          autocomplete="email"
+          [(ngModel)]="email"
+          [disabled]="accountBusy()"
+          required
+          email
+        ></ion-input>
+        <ion-input
+          label="Password"
+          label-placement="stacked"
+          name="password"
+          type="password"
+          [autocomplete]="creatingAccount() ? 'new-password' : 'current-password'"
+          [(ngModel)]="password"
+          [disabled]="accountBusy()"
+          required
+        ></ion-input>
+
+        <ion-button type="submit" [disabled]="!accountForm.valid || accountBusy()">
+          {{ creatingAccount() ? 'Create account' : 'Sign in' }}
+        </ion-button>
+      </form>
+
+      <ion-button fill="clear" [disabled]="accountBusy()" (click)="toggleAccountMode()">
+        {{ creatingAccount() ? 'Back to sign in' : 'Create an account' }}
+      </ion-button>
+    }
+
+    @if (accountError()) {
+      <p role="alert">{{ accountError() }}</p>
+    }
+  } @else {
+    <p>Account features are currently unavailable.</p>
+  }
 </ion-content>
