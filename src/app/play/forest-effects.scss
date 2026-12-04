@@ -1,0 +1,32 @@
+.fireflies {
+  position: absolute;
+  z-index: 1;
+  inset: 5%;
+  pointer-events: none;
+}
+
+.fireflies span {
+  position: absolute;
+  top: var(--firefly-y);
+  left: var(--firefly-x);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fffbc1;
+  box-shadow: 0 0 7px 3px #d5ef7e9c, 0 0 20px #deff91;
+  animation: firefly-flight calc(5.5s + var(--firefly-index) * 0.37s)
+    ease-in-out calc(var(--firefly-index) * -1.3s) infinite alternate;
+}
+
+@keyframes firefly-flight {
+  0% { transform: translate(0, 0); opacity: 0.25; }
+  36% { transform: translate(14px, -15px); opacity: 0.95; }
+  68% { transform: translate(-7px, -24px); opacity: 0.52; }
+  100% { transform: translate(-17px, 5px); opacity: 0.8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fireflies span {
+    animation: none;
+  }
+}

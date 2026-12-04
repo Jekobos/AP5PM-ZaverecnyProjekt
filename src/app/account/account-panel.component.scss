@@ -1,0 +1,139 @@
+:host {
+  display: block;
+}
+
+.account-screen {
+  --background: var(--shroom-background);
+}
+
+.account-screen::part(scroll) {
+  background: radial-gradient(ellipse at 50% 0%, #253324, transparent 56%), var(--shroom-background);
+}
+
+.account-shell {
+  width: min(100%, 520px);
+  margin-inline: auto;
+  padding: max(24px, env(safe-area-inset-top)) 16px 24px;
+}
+
+.account-panel {
+  box-sizing: border-box;
+  padding: clamp(18px, 5vw, 26px);
+  border: 1px solid var(--shroom-border);
+  border-radius: 22px;
+  background: linear-gradient(150deg, #2c3e2d, var(--shroom-surface) 67%);
+  color: var(--shroom-text);
+  box-shadow: 0 24px 64px #07100966;
+}
+
+.account-panel h1 {
+  margin: 0;
+  font-size: clamp(1.7rem, 5vw, 2.15rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.account-primary,
+.account-secondary,
+.account-danger {
+  min-height: 41px;
+  padding: 7px 13px;
+  border: 1px solid var(--shroom-border);
+  border-radius: 11px;
+  background: #314432;
+  color: var(--shroom-text);
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.account-note,
+.save-status {
+  margin: 12px 0 17px;
+  color: var(--shroom-muted);
+  line-height: 1.4;
+}
+
+.account-panel form {
+  display: grid;
+  gap: 11px;
+}
+
+.account-panel label {
+  display: grid;
+  gap: 4px;
+  color: var(--shroom-text);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.account-panel input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 7px 9px;
+  border: 1px solid #627650;
+  border-radius: 9px;
+  background: #101a14;
+  color: var(--shroom-text);
+  font: inherit;
+}
+
+.account-primary {
+  border-color: #8c9e64;
+  background: var(--shroom-accent);
+  color: var(--shroom-ink);
+}
+
+.account-primary:hover:not(:disabled) {
+  background: #eef8bc;
+}
+
+.account-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reset-controls {
+  margin-block-start: 17px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--shroom-border);
+}
+
+.account-danger {
+  border-color: #9b6658;
+  background: #482f2b;
+  color: var(--shroom-error);
+}
+
+.account-danger:hover:not(:disabled) {
+  background: #5e3b33;
+}
+
+.reset-confirmation p,
+.reset-status {
+  margin: 9px 0;
+  color: var(--shroom-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.reset-status {
+  color: var(--shroom-accent);
+}
+
+.reset-status:empty {
+  margin: 0;
+}
+
+.account-error {
+  margin: 11px 0 0;
+  color: var(--shroom-error);
+  font-size: 0.86rem;
+}

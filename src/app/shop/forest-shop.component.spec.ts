@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { Tab3Page } from './tab3.page';
+import { ForestShopComponent } from './forest-shop.component';
 
-describe('Tab3Page', () => {
-  let component: Tab3Page;
-  let fixture: ComponentFixture<Tab3Page>;
+describe('ForestShopComponent', () => {
+  let component: ForestShopComponent;
+  let fixture: ComponentFixture<ForestShopComponent>;
 
   beforeEach(async () => {
-    fixture = TestBed.createComponent(Tab3Page);
+    fixture = TestBed.createComponent(ForestShopComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

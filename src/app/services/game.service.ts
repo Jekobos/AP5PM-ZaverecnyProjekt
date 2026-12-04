@@ -1,15 +1,19 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { App } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
+import { Subject } from 'rxjs';
 import forestImages from '../../assets/forest/images.json';
 import { FirebaseAuthService } from './firebase-auth.service';
 import { FirebaseProgressService } from './firebase-progress.service';
 
 const gameSaveKey = 'mycelium-progress';
 const guestSaveOwnerKey = 'mycelium-progress-guest-owner';
-const cloudSaveDelay = 5000;
+const autoSaveDelay = 5 * 60 * 1000;
 const cloudStartupWait = 3000;
-const xpPerLevel = 100;
+const firstLevelXp = 500;
+const levelCostGrowth = 1.6;
+const shopPriceGrowth = 1.5;
+const maxShrooms = Number.MAX_SAFE_INTEGER;
 
 type ShopEffect = 'tapMultiplier' | 'gnomePower' | 'gnomeSpeed' | 'passiveIncome';
 
@@ -51,64 +55,89 @@ export class GameService {
   private readonly auth = inject(FirebaseAuthService);
   private readonly firebaseProgress = inject(FirebaseProgressService);
   private readonly progress = signal<GameProgress>(emptyProgress);
+  private readonly ownedItems = computed(() => this.progress().ownedItems);
   private readonly loadingState = signal(true);
+  private readonly resettingState = signal(false);
   private readonly cloudSaveState = signal<CloudSaveStatus>('signed-out');
+  private readonly automaticHarvest = new Subject<{ gnomes: number; forest: number }>();
+  private readonly levelUp = new Subject<number>();
   private loadPromise?: Promise<void>;
   private saveQueue = Promise.resolve();
   private playerId?: string | null;
   private playerSession = 0;
   private waitingForCloud = false;
   private cloudSaveRequest?: Promise<void>;
-  private cloudSaveTimer?: ReturnType<typeof setTimeout>;
-  private appActive = false;
+  private autoSaveTimer?: ReturnType<typeof setTimeout>;
+  private readonly appActiveState = signal(false);
   private productionTimer?: ReturnType<typeof setInterval>;
 
-  readonly progressLoading = this.loadingState.asReadonly();
+  readonly appActive = this.appActiveState.asReadonly();
+  readonly progressResetting = this.resettingState.asReadonly();
+  readonly progressLoading = computed(() => this.loadingState() || this.progressResetting());
   readonly cloudSaveStatus = this.cloudSaveState.asReadonly();
+  readonly automaticHarvests = this.automaticHarvest.asObservable();
+  readonly levelUps = this.levelUp.asObservable();
   readonly points = computed(() => this.progress().points);
   readonly totalPoints = computed(() => this.progress().totalPoints);
   readonly xp = this.totalPoints;
-  readonly level = computed(() => 1 + Math.floor(this.xp() / xpPerLevel));
-  readonly nextLevelXp = computed(() => this.level() * xpPerLevel);
+  readonly levelProgress = computed(() => {
+    const xp = this.xp();
+    let level = 1;
+    let startXp = 0;
+    let nextLevelXp = firstLevelXp;
+
+    while (xp >= nextLevelXp && nextLevelXp < maxShrooms) {
+      const nextCost = Math.ceil((nextLevelXp - startXp) * levelCostGrowth);
+      startXp = nextLevelXp;
+      nextLevelXp = Math.min(maxShrooms, nextLevelXp + nextCost);
+      level++;
+    }
+
+    return {
+      level,
+      nextLevelXp,
+      xpInLevel: xp - startXp,
+      xpForLevel: nextLevelXp - startXp,
+    };
+  });
   readonly gnome = forestImages.gnome;
   readonly gnomeCount = computed(() => this.progress().gnomeCount);
-  readonly gnomePrice = computed(() => this.gnome.basePrice * (this.gnomeCount() + 1));
+  readonly gnomePrice = computed(() => this.priceFor(this.gnome.basePrice, this.gnomeCount()));
 
   readonly shopItems = computed(() => {
-    const { ownedItems } = this.progress();
+    const ownedItems = this.ownedItems();
     return shopCatalog.map((item) => {
       const owned = ownedItems[item.id] ?? 0;
       return {
         ...item,
         owned,
-        price: item.basePrice * (owned + 1),
-        tapBonus: item.effect === 'tapMultiplier' ? item.value : 0,
+        price: this.priceFor(item.basePrice, owned),
       };
     });
   });
 
   readonly pointsPerTap = computed(() => 1 + this.effectTotal('tapMultiplier'));
-  readonly gnomePointsPerClick = computed(() => this.gnome.pointsPerClick + this.effectTotal('gnomePower'));
+  readonly auraStrength = computed(() => this.effectTotal('gnomePower'));
+  readonly gnomePointsPerClick = computed(() => this.gnome.pointsPerClick + this.auraStrength());
   readonly gnomeClicksPerSecond = computed(() => this.gnome.clicksPerSecond + this.effectTotal('gnomeSpeed'));
   readonly gnomePointsPerSecond = computed(() =>
     this.gnomeCount() * this.gnomeClicksPerSecond() * this.gnomePointsPerClick(),
   );
   readonly passivePointsPerSecond = computed(() => this.effectTotal('passiveIncome'));
-  readonly pointsPerSecond = computed(() => this.gnomePointsPerSecond() + this.passivePointsPerSecond());
-  readonly auraActive = computed(() => this.gnomePointsPerClick() > this.gnome.pointsPerClick);
+  readonly pointsPerSecond = computed(() =>
+    Math.min(maxShrooms, this.gnomePointsPerSecond() + this.passivePointsPerSecond()),
+  );
 
   constructor() {
     const onOnline = () => {
       if (this.cloudSaveStatus() === 'error') {
         void this.retryCloudSave();
-      } else {
-        this.scheduleCloudSave();
       }
     };
     window.addEventListener('online', onOnline);
     this.destroyRef.onDestroy(() => {
       window.removeEventListener('online', onOnline);
-      clearTimeout(this.cloudSaveTimer);
+      this.savePendingLocally();
     });
   }
 
@@ -117,16 +146,14 @@ export class GameService {
     return this.loadPromise;
   }
 
-  tapMycelium(): void {
-    if (!this.progressLoading()) {
-      this.earnPoints(this.pointsPerTap());
-    }
+  tapMycelium(): number {
+    return this.progressLoading() ? 0 : this.earnPoints(this.pointsPerTap());
   }
 
   buyItem(itemId: string): boolean {
     const item = this.shopItems().find((candidate) => candidate.id === itemId);
     const progress = this.progress();
-    if (this.progressLoading() || !item || progress.points < item.price) {
+    if (this.progressLoading() || !item || item.price === null || progress.points < item.price) {
       return false;
     }
 
@@ -143,7 +170,7 @@ export class GameService {
   buyGnome(): boolean {
     const progress = this.progress();
     const price = this.gnomePrice();
-    if (this.progressLoading() || progress.points < price) {
+    if (this.progressLoading() || price === null || progress.points < price) {
       return false;
     }
 
@@ -157,14 +184,65 @@ export class GameService {
     return true;
   }
 
+  async resetProgress(): Promise<boolean> {
+    const uid = this.playerId;
+    const session = this.playerSession;
+    if (uid === undefined || this.progressLoading() || !this.isCurrentSession(session)) {
+      return false;
+    }
+
+    this.resettingState.set(true);
+    this.updateProductionTimer();
+    this.savePendingLocally();
+
+    let completed = false;
+    try {
+      await this.cloudSaveRequest;
+      if (!this.isCurrentSession(session)) {
+        return false;
+      }
+
+      const reset = {
+        ...emptyProgress,
+        updatedAt: Math.min(Number.MAX_SAFE_INTEGER, Math.max(Date.now(), this.progress().updatedAt + 1)),
+      };
+      if (uid !== null) {
+        reset.updatedAt = await this.firebaseProgress.reset(uid, reset);
+      }
+
+      const localSave = this.saveLocal(reset, uid);
+      await (uid === null ? localSave : this.saveQueue);
+      if (!this.isCurrentSession(session)) {
+        return false;
+      }
+
+      this.progress.set(reset);
+      if (uid !== null) {
+        this.cloudSaveState.set('saved');
+      }
+      completed = true;
+      return true;
+    } catch (error) {
+      console.error('Could not reset game progress.', error);
+      return false;
+    } finally {
+      if (this.isCurrentSession(session)) {
+        this.resettingState.set(false);
+        this.updateProductionTimer();
+        if (!completed) {
+          this.scheduleAutoSave();
+        }
+      }
+    }
+  }
+
   retryCloudSave(): Promise<void> {
     const uid = this.playerId;
-    if (!uid || this.destroyRef.destroyed) {
+    if (!uid || this.progressResetting() || this.destroyRef.destroyed) {
       return Promise.resolve();
     }
 
-    clearTimeout(this.cloudSaveTimer);
-    this.cloudSaveTimer = undefined;
+    this.savePendingLocally();
     this.cloudSaveRequest ??= this.syncCloud(uid, this.playerSession);
     return this.cloudSaveRequest;
   }
@@ -189,14 +267,14 @@ export class GameService {
   }
 
   private async loadPlayer(uid: string | null): Promise<void> {
+    this.savePendingLocally();
     const session = ++this.playerSession;
     this.playerId = uid;
     this.waitingForCloud = uid !== null;
     this.loadingState.set(true);
+    this.resettingState.set(false);
     this.progress.set(emptyProgress);
     this.cloudSaveState.set(uid === null ? 'signed-out' : 'pending');
-    clearTimeout(this.cloudSaveTimer);
-    this.cloudSaveTimer = undefined;
     this.cloudSaveRequest = undefined;
     this.updateProductionTimer();
 
@@ -271,20 +349,32 @@ export class GameService {
     };
   }
 
+  private priceFor(basePrice: number, owned: number): number | null {
+    const price = Math.ceil(basePrice * shopPriceGrowth ** owned);
+    return price <= maxShrooms ? price : null;
+  }
+
   private effectTotal(effect: ShopEffect): number {
-    const { ownedItems } = this.progress();
+    const ownedItems = this.ownedItems();
     return shopCatalog
       .filter((item) => item.effect === effect)
       .reduce((total, item) => total + (ownedItems[item.id] ?? 0) * item.value, 0);
   }
 
-  private earnPoints(earnedPoints: number): void {
+  private earnPoints(earnedPoints: number): number {
+    const pointsBefore = this.points();
+    const levelBefore = this.levelProgress().level;
     this.progress.update((progress) => ({
       ...progress,
-      points: Math.min(Number.MAX_SAFE_INTEGER, progress.points + earnedPoints),
-      totalPoints: Math.min(Number.MAX_SAFE_INTEGER, progress.totalPoints + earnedPoints),
+      points: Math.min(maxShrooms, progress.points + earnedPoints),
+      totalPoints: Math.min(maxShrooms, progress.totalPoints + earnedPoints),
     }));
     this.save();
+    const level = this.levelProgress().level;
+    if (level > levelBefore) {
+      this.levelUp.next(level);
+    }
+    return this.points() - pointsBefore;
   }
 
   private async watchAppState(): Promise<void> {
@@ -315,13 +405,22 @@ export class GameService {
   }
 
   private setAppActive(isActive: boolean): void {
-    this.appActive = isActive && !this.destroyRef.destroyed;
+    this.appActiveState.set(isActive && !this.destroyRef.destroyed);
     this.updateProductionTimer();
+    if (!isActive && !this.destroyRef.destroyed) {
+      this.flushAutoSave();
+    }
   }
 
   private updateProductionTimer(): void {
-    if (this.appActive && !this.progressLoading() && this.pointsPerSecond() > 0) {
-      this.productionTimer ??= setInterval(() => this.earnPoints(this.pointsPerSecond()), 1000);
+    if (this.appActive() && !this.progressLoading() && this.pointsPerSecond() > 0) {
+      this.productionTimer ??= setInterval(() => {
+        const earned = this.earnPoints(this.pointsPerSecond());
+        if (earned > 0) {
+          const gnomes = Math.min(this.gnomePointsPerSecond(), earned);
+          this.automaticHarvest.next({ gnomes, forest: earned - gnomes });
+        }
+      }, 1000);
     } else if (this.productionTimer !== undefined) {
       clearInterval(this.productionTimer);
       this.productionTimer = undefined;
@@ -331,30 +430,48 @@ export class GameService {
   private save(): void {
     this.progress.update((progress) => ({
       ...progress,
-      updatedAt: Math.max(Date.now(), progress.updatedAt + 1),
+      updatedAt: Math.min(Number.MAX_SAFE_INTEGER, Math.max(Date.now(), progress.updatedAt + 1)),
     }));
-    this.saveLocal();
-    this.scheduleCloudSave();
+    this.scheduleAutoSave();
   }
 
-  private saveLocal(): void {
-    const key = this.localSaveKey(this.playerId ?? null);
-    const value = JSON.stringify(this.progress());
-    this.saveQueue = this.saveQueue
-      .then(() => Preferences.set({ key, value }))
-      .catch((error) => console.error('Could not save local game progress.', error));
+  private saveLocal(progress = this.progress(), uid = this.playerId ?? null): Promise<void> {
+    const key = this.localSaveKey(uid);
+    const value = JSON.stringify(progress);
+    const save = this.saveQueue.then(() => Preferences.set({ key, value }));
+    this.saveQueue = save.catch((error) => console.error('Could not save local game progress.', error));
+    return save;
   }
 
-  private scheduleCloudSave(): void {
-    if (!this.playerId || this.progressLoading() || this.destroyRef.destroyed
-      || this.cloudSaveRequest || this.cloudSaveTimer !== undefined) {
+  private scheduleAutoSave(): void {
+    if (this.playerId === undefined || this.progressLoading() || this.destroyRef.destroyed) {
       return;
     }
 
-    if (this.cloudSaveStatus() !== 'error') {
+    if (this.playerId && !this.cloudSaveRequest && this.cloudSaveStatus() !== 'error') {
       this.cloudSaveState.set('pending');
     }
-    this.cloudSaveTimer = setTimeout(() => void this.retryCloudSave(), cloudSaveDelay);
+    this.autoSaveTimer ??= setTimeout(() => this.flushAutoSave(), autoSaveDelay);
+  }
+
+  private flushAutoSave(): void {
+    if (this.autoSaveTimer === undefined) {
+      return;
+    }
+
+    if (this.playerId) {
+      void this.retryCloudSave();
+    } else {
+      this.savePendingLocally();
+    }
+  }
+
+  private savePendingLocally(): void {
+    if (this.autoSaveTimer !== undefined) {
+      clearTimeout(this.autoSaveTimer);
+      this.autoSaveTimer = undefined;
+      void this.saveLocal();
+    }
   }
 
   private async syncOnStartup(): Promise<void> {
@@ -403,7 +520,7 @@ export class GameService {
       if (this.isCurrentSession(session)) {
         this.cloudSaveRequest = undefined;
         if (savedAt !== undefined && this.progress().updatedAt > savedAt) {
-          this.scheduleCloudSave();
+          this.scheduleAutoSave();
         }
       }
     }

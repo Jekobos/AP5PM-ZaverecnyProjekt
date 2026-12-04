@@ -1,0 +1,232 @@
+.game-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(164px, 225px) auto;
+  align-items: center;
+  gap: 16px;
+  margin-block-end: 22px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  height: 52px;
+  border: 1px solid #4f6244;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #3a4e33, #273727);
+}
+
+.brand-mark img {
+  width: 31px;
+  height: 31px;
+  object-fit: contain;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: clamp(1.45rem, 3.4vw, 2.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+.level-summary {
+  padding: 9px 13px 11px;
+  border: 1px solid var(--shroom-border);
+  border-radius: 14px;
+  background: #19251b;
+}
+
+.level-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 5px;
+  color: var(--shroom-muted);
+  font-size: 0.77rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-label strong {
+  color: var(--shroom-accent);
+  font-size: 0.85rem;
+}
+
+.level-summary progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  color: var(--shroom-accent);
+  background: #344634;
+}
+
+.level-summary progress::-webkit-progress-bar {
+  border-radius: 8px;
+  background: #344634;
+}
+
+.level-summary progress::-webkit-progress-value {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #7ca26a, var(--shroom-accent));
+  transition: width 260ms ease;
+}
+
+.level-summary progress::-moz-progress-bar {
+  border-radius: 8px;
+  background: var(--shroom-accent);
+}
+
+.sound-toggle,
+.photo-actions :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 13px;
+  color: var(--shroom-text);
+  border: 1px solid var(--shroom-border);
+  border-radius: 12px;
+  background: #253428;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.sound-toggle {
+  width: 42px;
+  padding-inline: 0;
+}
+
+.sound-toggle ion-icon,
+.photo-actions ion-icon {
+  flex: none;
+  font-size: 1.1rem;
+  color: var(--shroom-accent);
+}
+
+.sound-toggle:hover,
+.photo-actions :is(button, a):hover:not(:disabled) {
+  border-color: #82945b;
+  background: #344833;
+}
+
+.scoreboard {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin-block-start: 25px;
+  padding-inline: 12px;
+}
+
+.balance {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: #fff9e4;
+}
+
+.balance img {
+  width: clamp(36px, 6vw, 65px);
+  height: auto;
+  filter: drop-shadow(0 4px 12px #180b0477);
+}
+
+.balance strong {
+  font-size: clamp(2.55rem, 5.6vw, 4.6rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.065em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 22px #0c170acc;
+}
+
+.production {
+  margin: 12px 0 0;
+  padding: 5px 12px;
+  border: 1px solid #92aa664b;
+  border-radius: 20px;
+  background: #152019d9;
+  color: #e0e7ca;
+  font-size: 0.81rem;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+.production strong {
+  color: #eef7bb;
+  font-variant-numeric: tabular-nums;
+}
+
+@container (min-width: 550px) {
+  .scoreboard {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding-inline: 23px;
+  }
+
+  .balance {
+    grid-column: 2;
+  }
+
+  .production {
+    justify-self: end;
+    margin: 0;
+  }
+}
+
+@media (max-width: 540px) {
+  .game-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    margin-block-end: 13px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-mark {
+    flex-basis: 39px;
+    height: 39px;
+    border-radius: 12px;
+  }
+
+  .brand-mark img {
+    width: 25px;
+    height: 25px;
+  }
+
+  .level-summary {
+    grid-column: 1 / -1;
+    padding: 7px 10px 9px;
+  }
+
+  .sound-toggle {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .scoreboard {
+    margin-block-start: 17px;
+  }
+
+  .balance {
+    gap: 11px;
+  }
+}

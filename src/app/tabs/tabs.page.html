@@ -1,21 +1,13 @@
 <ion-tabs>
-  <ion-tab-bar slot="bottom">
+  <ion-tab-bar slot="bottom" aria-label="Main navigation">
     <ion-tab-button tab="play" href="/tabs/play">
-      <ion-icon aria-hidden="true" name="leaf-outline"></ion-icon>
+      <ion-icon name="leaf-outline" aria-hidden="true"></ion-icon>
       <ion-label>Play</ion-label>
     </ion-tab-button>
 
-    <ion-tab-button tab="shop" href="/tabs/shop">
-      <ion-icon aria-hidden="true" name="cart-outline"></ion-icon>
-      <ion-label>Shop</ion-label>
-    </ion-tab-button>
-
-    <ion-tab-button tab="progress" href="/tabs/progress">
-      <ion-icon
-        aria-hidden="true"
-        name="information-circle-outline"
-      ></ion-icon>
-      <ion-label>Progress</ion-label>
+    <ion-tab-button tab="account" href="/tabs/account">
+      <ion-icon name="person-circle-outline" aria-hidden="true"></ion-icon>
+      <ion-label>Account</ion-label>
     </ion-tab-button>
   </ion-tab-bar>
 </ion-tabs>

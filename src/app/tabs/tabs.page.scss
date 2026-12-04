@@ -1,1 +1,16 @@
+ion-tab-bar {
+  --background: #19271d;
+  --border: 1px solid var(--shroom-border);
+  min-height: 55px;
+}
 
+ion-tab-button {
+  --color: var(--shroom-muted);
+  --color-selected: var(--shroom-accent);
+  --ripple-color: var(--shroom-accent);
+  font-weight: 800;
+}
+
+ion-tab-button.tab-selected {
+  --background: #283b28;
+}

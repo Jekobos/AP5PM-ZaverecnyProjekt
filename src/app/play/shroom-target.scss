@@ -1,0 +1,141 @@
+.clearing {
+  --target-diameter: min(247px, calc(69% - var(--extra-rings) * 13%));
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: min(94%, calc(375px + var(--extra-rings) * 90px));
+  aspect-ratio: 1;
+  margin-block: 9px 5px;
+}
+
+.clearing::before {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e0f6915b, #acd68313 54%, transparent 73%);
+  content: '';
+  pointer-events: none;
+}
+
+.shroom-target {
+  position: relative;
+  z-index: 2;
+  width: var(--target-diameter);
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid #c3d68e;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 39%, #54754a 0, #2d4a34 57%, #1b3024 100%);
+  box-shadow: 0 0 0 6px #d9eb9d30, 0 0 44px #dced9257, inset 0 -15px 30px #0f231a80;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms ease, box-shadow 180ms ease;
+}
+
+.shroom-target img {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.shroom-target:hover:not(:disabled) {
+  box-shadow: 0 0 0 7px #d9eb9d4a, 0 0 56px #dced9277, inset 0 -15px 30px #0f231a80;
+  transform: scale(1.025);
+}
+
+.shroom-target:disabled {
+  opacity: 0.66;
+  cursor: wait;
+}
+
+.aura-halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--target-diameter) + (96% - var(--target-diameter)) * var(--aura-spread));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 1px solid #ffda8e8c;
+  border-radius: 50%;
+  background: radial-gradient(circle, #c1e98c33 44%, #d8ec6561 70%, #ffcb7769 95%);
+  box-shadow: 0 0 22px #d7e97877, inset 0 0 17px #ffe29988;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, width 430ms ease-out;
+}
+
+.aura-active .aura-halo {
+  opacity: 1;
+  animation: aura-pulse 2.6s ease-in-out infinite alternate;
+}
+
+.aura-active .shroom-target {
+  border-color: #ffe498;
+  box-shadow: 0 0 0 7px #ffe49840, 0 0 62px #e0ff8891, inset 0 -15px 30px #0f231a80;
+}
+
+@keyframes aura-pulse {
+  from { transform: scale(0.98); opacity: 0.8; }
+  to { transform: scale(1.018); opacity: 1; }
+}
+
+.level-announcement {
+  position: absolute;
+  z-index: 5;
+  top: 2%;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.level-up {
+  display: block;
+  padding: 6px 15px;
+  border: 1px solid #f7dfa0;
+  border-radius: 22px;
+  background: #334427;
+  color: #fff1bb;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 3px 24px #f8da5e61;
+  animation: level-reached 1700ms ease-out both;
+}
+
+@keyframes level-reached {
+  0% { transform: translateY(10px) scale(0.82); opacity: 0; }
+  14%, 78% { transform: none; opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes level-fade {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (max-width: 540px) {
+  .clearing {
+    width: min(92%, calc(375px + var(--extra-rings) * 90px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-active .aura-halo {
+    animation: none;
+    transition: none;
+  }
+
+  .level-up {
+    animation-name: level-fade;
+  }
+
+  .shroom-target,
+  .shroom-target:hover:not(:disabled) {
+    transform: none;
+    transition: none;
+  }
+}

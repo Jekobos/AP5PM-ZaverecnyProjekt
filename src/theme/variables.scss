@@ -1,2 +1,26 @@
-// For information on how to create your own theme, please refer to:
-// https://ionicframework.com/docs/theming/
+@font-face {
+  font-family: Nunito;
+  src: url('/assets/ui/nunito.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --shroom-background: #101711;
+  --shroom-surface: #1a261d;
+  --shroom-border: #425443;
+  --shroom-text: #f6f3e2;
+  --shroom-muted: #b6c5ad;
+  --shroom-accent: #d9e99d;
+  --shroom-ink: #1b2b12;
+  --shroom-error: #ffbaa9;
+  --ion-background-color: var(--shroom-background);
+  --ion-text-color: var(--shroom-text);
+  --ion-font-family: Nunito, ui-rounded, 'Trebuchet MS', system-ui, sans-serif;
+}
+
+:where(button, input):focus-visible {
+  outline: 2px solid var(--shroom-accent);
+  outline-offset: 3px;
+}

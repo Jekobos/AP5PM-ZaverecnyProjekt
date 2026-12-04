@@ -1,10 +1,11 @@
 {
   "clickImage": "assets/forest/1.png",
   "gnome": {
+    "id": "forest-gnome",
     "name": "Forest Gnome",
     "image": "assets/forest/3.png",
-    "description": "Automatically taps the shroom while the game is active.",
-    "basePrice": 60,
+    "description": "Harvests shrooms while you play.",
+    "basePrice": 140,
     "pointsPerClick": 1,
     "clicksPerSecond": 1
   },
@@ -16,28 +17,28 @@
       "category": "upgrade",
       "effect": "tapMultiplier",
       "value": 1,
-      "basePrice": 10,
-      "description": "Increases the manual tap multiplier by 1."
+      "basePrice": 30,
+      "description": "Earn 1 more shroom per manual tap."
     },
     {
       "id": "spore-aura",
       "name": "Spore Aura",
       "image": "assets/forest/4.png",
-      "category": "upgrade",
+      "category": "building",
       "effect": "gnomePower",
       "value": 1,
-      "basePrice": 90,
-      "description": "Adds an aura to the shroom and gives each gnome 1 more point per tap."
+      "basePrice": 325,
+      "description": "Expands the aura and adds 1 shroom per gnome tap."
     },
     {
       "id": "gnome-house",
       "name": "Gnome House",
       "image": "assets/forest/7.png",
-      "category": "upgrade",
+      "category": "building",
       "effect": "gnomeSpeed",
       "value": 1,
-      "basePrice": 100,
-      "description": "Gives each gnome 1 more tap per second."
+      "basePrice": 450,
+      "description": "Adds 1 tap per second to each gnome."
     },
     {
       "id": "fallen-log",
@@ -46,8 +47,8 @@
       "category": "building",
       "effect": "passiveIncome",
       "value": 3,
-      "basePrice": 40,
-      "description": "Produces 3 points per second while the game is active."
+      "basePrice": 180,
+      "description": "Produces 3 shrooms per second."
     },
     {
       "id": "elder-tree",
@@ -56,8 +57,8 @@
       "category": "building",
       "effect": "passiveIncome",
       "value": 6,
-      "basePrice": 80,
-      "description": "Produces 6 points per second while the game is active."
+      "basePrice": 640,
+      "description": "Produces 6 shrooms per second."
     },
     {
       "id": "forest-grove",
@@ -66,8 +67,8 @@
       "category": "building",
       "effect": "passiveIncome",
       "value": 10,
-      "basePrice": 120,
-      "description": "Produces 10 points per second while the game is active."
+      "basePrice": 1250,
+      "description": "Produces 10 shrooms per second."
     }
   ]
 }

@@ -1,0 +1,189 @@
+:host {
+  color: var(--shroom-text);
+}
+
+.shroom-screen {
+  --background: var(--shroom-background);
+}
+
+.shroom-screen::part(scroll) {
+  background: radial-gradient(ellipse at 24% 0%, #253324 0, transparent 42%), var(--shroom-background);
+  scrollbar-color: #53664b var(--shroom-background);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shroom-screen::part(scroll) {
+    scroll-behavior: smooth;
+  }
+}
+
+.game-shell {
+  box-sizing: border-box;
+  width: min(100%, 1320px);
+  margin-inline: auto;
+  padding: max(24px, env(safe-area-inset-top)) clamp(16px, 3.4vw, 42px)
+    max(28px, env(safe-area-inset-bottom));
+}
+
+.game-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(328px, 1fr);
+  align-items: stretch;
+  gap: 20px;
+}
+
+.forest-stage {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--shroom-border);
+  border-radius: 25px;
+  background: #1a291d;
+  box-shadow: 0 24px 64px #07100966;
+}
+
+.forest-stage::before,
+.forest-stage::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  pointer-events: none;
+}
+
+.forest-stage::before {
+  background: #263a25 url('/assets/forest/5.png') center 56% / cover no-repeat;
+  filter: saturate(0.72) contrast(1.06);
+  opacity: 0.64;
+}
+
+.forest-stage::after {
+  background:
+    radial-gradient(ellipse at 50% 53%, #c5d87520 0, transparent 43%),
+    linear-gradient(180deg, #142018f5 0, #1420188f 37%, #17261a87 60%, #142018fa 91%);
+}
+
+.forest-controls {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-block-start: auto;
+  padding: 0 clamp(12px, 3.5vw, 23px) 20px;
+}
+
+.harvest-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 459px);
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #84936b58;
+  border-radius: 16px;
+  background: #18271de5;
+}
+
+.harvest-stats > div {
+  padding: 10px 7px;
+  text-align: center;
+}
+
+.harvest-stats > div + div {
+  border-inline-start: 1px solid #64775360;
+}
+
+.harvest-stats dt {
+  color: var(--shroom-muted);
+  font-size: 0.73rem;
+  font-weight: 800;
+}
+
+.harvest-stats dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  color: #f9f6e3;
+  font-size: clamp(1.05rem, 3vw, 1.43rem);
+  font-weight: 900;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+
+.photo-actions :is(button, a) {
+  min-height: 37px;
+  padding: 6px 11px;
+  background: #213127;
+  font-size: 0.79rem;
+}
+
+.camera-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.photo-actions .default-photo-button {
+  min-width: 39px;
+  padding-inline: 0;
+}
+
+.photo-error {
+  margin: -8px 16px 16px;
+  color: var(--shroom-error);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+@container (min-width: 550px) {
+  .forest-controls {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .harvest-stats {
+    justify-self: start;
+  }
+
+  .photo-actions {
+    justify-self: end;
+    justify-content: end;
+  }
+}
+
+@media (max-width: 820px) {
+  .game-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 540px) {
+  .game-shell {
+    padding: max(15px, env(safe-area-inset-top)) 12px max(19px, env(safe-area-inset-bottom));
+  }
+
+  .game-layout {
+    gap: 14px;
+  }
+
+  .forest-stage {
+    border-radius: 20px;
+  }
+
+  .forest-controls {
+    padding-block-end: 14px;
+  }
+
+  .harvest-stats > div {
+    padding: 8px 4px;
+  }
+}

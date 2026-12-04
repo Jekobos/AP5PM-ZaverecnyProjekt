@@ -1,51 +1,185 @@
-<ion-header [translucent]="true">
-  <ion-toolbar>
-    <ion-title>Play</ion-title>
-  </ion-toolbar>
-</ion-header>
+<ion-content class="shroom-screen">
+  <main class="game-shell">
+    @let levelProgress = game.levelProgress();
+    @let auraStrength = game.auraStrength();
 
-<ion-content [fullscreen]="true" class="ion-padding">
-  @let automaticPoints = game.pointsPerSecond();
-  <p [attr.aria-live]="automaticPoints > 0 ? 'off' : 'polite'">Points: {{ game.points() }}</p>
-  <p>Points per tap: {{ game.pointsPerTap() }}</p>
-  <p>Automatic points per second: {{ automaticPoints }}</p>
+    <header class="game-header">
+      <div class="brand">
+        <span class="brand-mark"><img appGameImage="assets/ui/shroom.png" alt="" /></span>
+        <h1>Shroom Clicker</h1>
+      </div>
 
-  <ion-card [color]="game.auraActive() ? 'warning' : undefined" class="ion-no-margin">
-    <ion-card-content class="ion-text-center">
+      <div class="level-summary">
+        <div class="level-label">
+          <strong>Level {{ levelProgress.level }}</strong>
+          <span>{{ game.xp() | gameNumber }} / {{ levelProgress.nextLevelXp | gameNumber }} XP</span>
+        </div>
+        <progress
+          [value]="levelProgress.xpInLevel"
+          [max]="levelProgress.xpForLevel"
+          aria-label="Progress to the next level"
+        ></progress>
+      </div>
+
       <button
+        class="sound-toggle"
         type="button"
-        aria-label="Tap the shroom"
-        [disabled]="game.progressLoading()"
-        (click)="game.tapMycelium()"
+        aria-label="Mute game audio"
+        [attr.aria-pressed]="audio.muted()"
+        [title]="audio.muted() ? 'Unmute sound' : 'Mute sound'"
+        (click)="audio.toggleMuted()"
       >
-        <img [src]="photoUrl() ?? defaultImage" width="240" alt="" />
+        <ion-icon [name]="audio.muted() ? 'volume-mute-outline' : 'volume-high-outline'" aria-hidden="true"></ion-icon>
       </button>
-      @if (game.auraActive()) {
-        <p>Spore Aura active</p>
-      }
-    </ion-card-content>
-  </ion-card>
+    </header>
 
-  @if (userId()) {
-    <input
-      #photoInput
-      type="file"
-      accept="image/jpeg,image/png,image/webp"
-      (change)="selectPhoto(photoInput)"
-      hidden
-    />
-    <ion-button [disabled]="photoBusy()" (click)="photoInput.click()">Choose photo</ion-button>
-    <ion-button [disabled]="photoBusy()" (click)="takePhoto()">Take photo</ion-button>
-    @if (photoUrl()) {
-      <ion-button fill="clear" [disabled]="photoBusy()" (click)="useDefaultPhoto()">
-        Use default image
-      </ion-button>
-    }
-  } @else {
-    <ion-button fill="clear" routerLink="/tabs/progress">Sign in to add a photo</ion-button>
-  }
+    <div class="game-layout">
+      <section class="forest-stage" aria-label="Shroom clearing">
+        <div class="scoreboard">
+          <div class="balance" [attr.aria-live]="game.pointsPerSecond() > 0 ? 'off' : 'polite'">
+            <img appGameImage="assets/ui/shroom.png" alt="Shrooms" />
+            <strong [title]="game.points() + ' shrooms'">{{ game.points() | gameNumber }}</strong>
+          </div>
+          <p class="production"><strong>{{ game.pointsPerSecond() | gameNumber }}</strong> shrooms / sec</p>
+        </div>
 
-  @if (photoError()) {
-    <p role="alert">{{ photoError() }}</p>
-  }
+        <div
+          #clearing
+          class="clearing"
+          [class.aura-active]="auraStrength > 0"
+          [style.--aura-spread]="auraSpread()"
+          [style.--extra-rings]="extraRings()"
+          [style.--gnome-tap-time]="gnomeTapInterval() + 's'"
+        >
+          <div class="aura-halo" aria-hidden="true"></div>
+
+          @if (firefliesVisible()) {
+            <div class="fireflies" aria-hidden="true">
+              @for (position of fireflyPositions; track $index) {
+                <span
+                  [style.--firefly-x]="position[0] + '%'"
+                  [style.--firefly-y]="position[1] + '%'"
+                  [style.--firefly-index]="$index"
+                ></span>
+              }
+            </div>
+          }
+
+          @for (ring of gnomeRings(); track $index; let ringIndex = $index) {
+            <div
+              class="gnome-orbit"
+              [class.outer-ring]="ringIndex > 0"
+              [class.counterclockwise]="$odd"
+              aria-hidden="true"
+              [style.--ring-inset]="ring.inset + '%'"
+              [style.--orbit-time]="(34 + ringIndex * 12) + 's'"
+            >
+              @for (angle of ring.angles; track $index) {
+                <div
+                  class="gnome-anchor"
+                  [style.--gnome-angle]="angle + 'deg'"
+                  [style.--gnome-delay]="-$index * 0.13 + 's'"
+                >
+                  <span class="gnome-lunge">
+                    <span class="gnome-facing"><img [appGameImage]="gnomeImage()" alt="" /></span>
+                  </span>
+                </div>
+              }
+            </div>
+          }
+
+          <button
+            #shroomTarget
+            class="shroom-target"
+            type="button"
+            aria-label="Harvest shrooms"
+            [disabled]="game.progressLoading()"
+            (click)="harvest($event)"
+          >
+            <img [appGameImage]="photoUrl() ?? defaultImage" alt="" draggable="false" />
+          </button>
+
+          @for (burst of bursts(); track burst.id) {
+            <span
+              class="harvest-pop"
+              [class.gnomes]="burst.source === 'gnomes'"
+              [class.forest]="burst.source === 'forest'"
+              [style.--burst-x]="burst.x + '%'"
+              [style.--burst-y]="burst.y + '%'"
+              [style.--burst-scale]="burst.scale"
+              aria-hidden="true"
+              (animationend)="removeBurst(burst.id)"
+            >
+              +{{ burst.shrooms | gameNumber }}
+            </span>
+          }
+
+          <div class="level-announcement" role="status">
+            @if (levelNotice(); as level) {
+              @for (unlockedLevel of [level]; track unlockedLevel) {
+                <span class="level-up" (animationend)="dismissLevelNotice(unlockedLevel)">
+                  Level {{ unlockedLevel }} reached
+                </span>
+              }
+            }
+          </div>
+        </div>
+
+        <div class="forest-controls">
+          <dl class="harvest-stats">
+            <div><dt>Per tap</dt><dd>{{ game.pointsPerTap() | gameNumber }}</dd></div>
+            <div><dt>Gnomes</dt><dd>{{ game.gnomeCount() | gameNumber }}</dd></div>
+            <div><dt>Forest / sec</dt><dd>{{ game.passivePointsPerSecond() | gameNumber }}</dd></div>
+          </dl>
+
+          <div class="photo-actions">
+            @if (userId()) {
+              <input
+                #photoInput
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                (change)="selectPhoto(photoInput)"
+                hidden
+              />
+              <button type="button" [disabled]="photoBusy()" (click)="photoInput.click()">
+                <ion-icon name="image-outline" aria-hidden="true"></ion-icon>
+                Choose photo
+              </button>
+              <div class="camera-actions">
+                <button type="button" [disabled]="photoBusy()" (click)="takePhoto()">
+                  <ion-icon name="camera-outline" aria-hidden="true"></ion-icon>
+                  Take photo
+                </button>
+                @if (photoUrl()) {
+                  <button
+                    class="default-photo-button"
+                    type="button"
+                    aria-label="Use default image"
+                    title="Use default image"
+                    [disabled]="photoBusy()"
+                    (click)="useDefaultPhoto()"
+                  >
+                    <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
+                  </button>
+                }
+              </div>
+            } @else {
+              <a routerLink="/tabs/account">
+                <ion-icon name="image-outline" aria-hidden="true"></ion-icon>
+                Sign in to add a photo
+              </a>
+            }
+          </div>
+        </div>
+
+        @if (photoError()) {
+          <p class="photo-error" role="alert">{{ photoError() }}</p>
+        }
+      </section>
+
+      <app-forest-shop></app-forest-shop>
+    </div>
+
+    <app-forest-buildings></app-forest-buildings>
+  </main>
 </ion-content>

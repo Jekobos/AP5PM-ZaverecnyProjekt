@@ -1,0 +1,61 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function nonNegativeInt(value) {
+      return value is int && value >= 0 && value <= 9007199254740991;
+    }
+
+    function validProgress(progress) {
+      let fields = ['points', 'totalPoints', 'ownedItems', 'gnomeCount', 'updatedAt'];
+      let owned = progress.ownedItems;
+
+      return progress.keys().hasAll(fields)
+        && progress.keys().hasOnly(fields)
+        && nonNegativeInt(progress.points)
+        && nonNegativeInt(progress.totalPoints)
+        && progress.totalPoints >= progress.points
+        && nonNegativeInt(progress.gnomeCount)
+        && nonNegativeInt(progress.updatedAt)
+        && owned is map
+        && owned.keys().hasOnly([
+          'stronger-hyphae', 'fallen-log', 'forest-grove', 'spore-aura', 'elder-tree', 'gnome-house'
+        ])
+        && nonNegativeInt(owned.get('stronger-hyphae', 0))
+        && nonNegativeInt(owned.get('fallen-log', 0))
+        && nonNegativeInt(owned.get('forest-grove', 0))
+        && nonNegativeInt(owned.get('spore-aura', 0))
+        && nonNegativeInt(owned.get('elder-tree', 0))
+        && nonNegativeInt(owned.get('gnome-house', 0));
+    }
+
+    match /playerProgress/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && validProgress(request.resource.data);
+
+      match /shopImages/{itemId} {
+        function ownsShopPhotos() {
+          return request.auth != null && request.auth.uid == uid;
+        }
+
+        function validShopPhoto(photo) {
+          return photo.keys().hasOnly(['image', 'contentType'])
+            && photo.contentType in ['image/png', 'image/webp']
+            && photo.image is bytes
+            && photo.image.size() > 0
+            && photo.image.size() <= 262144;
+        }
+
+        allow read: if ownsShopPhotos();
+        allow create, update: if ownsShopPhotos()
+          && itemId in [
+            'forest-gnome', 'stronger-hyphae', 'spore-aura', 'gnome-house',
+            'fallen-log', 'elder-tree', 'forest-grove'
+          ]
+          && validShopPhoto(request.resource.data);
+      }
+    }
+  }
+}

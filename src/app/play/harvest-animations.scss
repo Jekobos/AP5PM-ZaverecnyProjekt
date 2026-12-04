@@ -1,0 +1,122 @@
+@property --orbit-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.gnome-orbit {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: 50%;
+  transform: rotate(var(--orbit-angle));
+  animation: orbit-spin var(--orbit-time) linear infinite;
+  pointer-events: none;
+}
+
+.gnome-orbit.counterclockwise {
+  animation-direction: reverse;
+}
+
+.gnome-anchor {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--gnome-angle));
+}
+
+.gnome-lunge {
+  position: absolute;
+  top: var(--ring-inset);
+  left: 50%;
+  width: clamp(28px, calc(12% - var(--extra-rings) * 1.5%), 46px);
+  height: 5%;
+  translate: -50% 0;
+  animation: gnome-tap var(--gnome-tap-time) ease-in-out var(--gnome-delay) infinite;
+}
+
+.outer-ring .gnome-lunge {
+  height: 2.5%;
+}
+
+.gnome-facing {
+  position: absolute;
+  inset-inline: 0;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  transform: rotate(calc(0deg - var(--gnome-angle) - var(--orbit-angle)));
+}
+
+.gnome-facing img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px #0b1410d9);
+  animation: gnome-arrive 330ms ease-out both;
+}
+
+.harvest-pop {
+  position: absolute;
+  z-index: 4;
+  inset: var(--burst-y) auto auto var(--burst-x);
+  color: #fff0b6;
+  font-size: clamp(1.32rem, 4vw, 2.15rem);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 2px 4px #071611, 0 0 19px #fff2ab9e;
+  animation: harvest-rise 720ms cubic-bezier(0.14, 0.66, 0.31, 1) forwards;
+  pointer-events: none;
+}
+
+.harvest-pop.gnomes,
+.harvest-pop.forest {
+  font-size: clamp(1.08rem, 3vw, 1.58rem);
+  text-shadow: 0 2px 4px #071611, 0 0 12px currentColor;
+}
+
+.harvest-pop.gnomes {
+  color: #d9f99d;
+}
+
+.harvest-pop.forest {
+  color: #b5ffe3;
+}
+
+@keyframes orbit-spin {
+  to { --orbit-angle: 360deg; }
+}
+
+@keyframes gnome-tap {
+  0%, 100% { transform: translateY(100%); }
+  18%, 82% { transform: translateY(0); }
+}
+
+@keyframes gnome-arrive {
+  from { transform: scale(0.45); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes harvest-rise {
+  0% { transform: translate(-50%, -25%) scale(calc(var(--burst-scale) * 0.8)); opacity: 0.88; }
+  22% { opacity: 1; }
+  100% { transform: translate(-50%, -83px) scale(var(--burst-scale)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gnome-orbit,
+  .gnome-lunge,
+  .gnome-facing img {
+    animation: none;
+  }
+
+  .harvest-pop {
+    transform: translateX(-50%);
+    animation: harvest-fade 350ms ease-out both;
+  }
+}
+
+@keyframes harvest-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}

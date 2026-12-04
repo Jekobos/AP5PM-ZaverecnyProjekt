@@ -1,0 +1,42 @@
+<section class="forest-plots" id="your-forest" aria-labelledby="forest-title" tabindex="-1">
+  <h2 id="forest-title">Your forest</h2>
+
+  <div class="building-rows">
+    @for (building of buildings(); track building.id) {
+      <article class="building-row" [attr.data-effect]="building.effect">
+        <header class="building-details">
+          <h3>{{ building.name }}</h3>
+          <span class="building-count" [title]="building.owned + ' owned'">×{{ building.owned | gameNumber }}</span>
+          <p>
+            @switch (building.effect) {
+              @case ('gnomePower') { +{{ building.totalEffect | gameNumber }} shrooms per gnome tap }
+              @case ('gnomeSpeed') { +{{ building.totalEffect | gameNumber }} taps / sec per gnome }
+              @case ('passiveIncome') { +{{ building.totalEffect | gameNumber }} shrooms / sec }
+            }
+          </p>
+        </header>
+
+        <div class="building-trail" aria-hidden="true">
+          <div class="building-stack">
+            @for (sprite of building.sprites; track sprite.order) {
+              <img
+                class="building-sprite"
+                [appGameImage]="building.image"
+                [style.--sprite-order]="sprite.order"
+                [style.--sprite-position]="sprite.position"
+                alt=""
+                draggable="false"
+                loading="lazy"
+              />
+            }
+          </div>
+          @if (building.owned > building.sprites.length) {
+            <span class="building-count">+{{ building.owned - building.sprites.length | gameNumber }}</span>
+          }
+        </div>
+      </article>
+    } @empty {
+      <p class="empty-forest">Buy a building in the Forest shop to start growing your forest.</p>
+    }
+  </div>
+</section>

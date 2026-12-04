@@ -1,0 +1,101 @@
+<ion-content class="account-screen">
+  <main class="account-shell">
+    <section class="account-panel" aria-labelledby="account-title">
+      <h1 id="account-title">Account</h1>
+
+      @if (account.userId()) {
+        <p class="account-note">Signed in</p>
+        <p class="save-status" role="status">
+          @switch (game.cloudSaveStatus()) {
+            @case ('pending') { Waiting to save your progress… }
+            @case ('saving') { Saving your progress… }
+            @case ('saved') { Progress saved to your account. }
+            @case ('error') {
+              {{ game.progressLoading() ? 'Could not load your saved progress.' : 'Could not save your progress.' }}
+            }
+          }
+        </p>
+        <div class="account-actions">
+          @if (game.cloudSaveStatus() === 'error') {
+            <button class="account-primary" type="button" [disabled]="actionsBusy()" (click)="game.retryCloudSave()">
+              Try again
+            </button>
+          }
+          <button class="account-secondary" type="button" [disabled]="actionsBusy()" (click)="signOut()">Sign out</button>
+        </div>
+      } @else {
+        <p class="account-note">Sign in to sync your progress and use a custom forest photo.</p>
+        <form #accountForm="ngForm" (ngSubmit)="submitAccount(accountForm)">
+          <label>
+            Email
+            <input type="email" name="email" [(ngModel)]="email" autocomplete="email" [disabled]="actionsBusy()" required email />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              name="password"
+              [(ngModel)]="password"
+              [autocomplete]="creatingAccount() ? 'new-password' : 'current-password'"
+              [disabled]="actionsBusy()"
+              required
+            />
+          </label>
+          <button class="account-primary" type="submit" [disabled]="!accountForm.valid || actionsBusy()">
+            {{ creatingAccount() ? 'Create account' : 'Sign in' }}
+          </button>
+          <button class="account-secondary" type="button" [disabled]="actionsBusy()" (click)="toggleAccountMode()">
+            {{ creatingAccount() ? 'Back to sign in' : 'Create an account' }}
+          </button>
+        </form>
+      }
+      <div class="reset-controls">
+        <button
+          #resetButton
+          class="account-danger"
+          type="button"
+          [disabled]="actionsBusy() || game.progressLoading()"
+          [attr.aria-expanded]="confirmingReset()"
+          [attr.aria-controls]="confirmingReset() ? 'reset-confirmation' : null"
+          (click)="toggleResetConfirmation()"
+        >
+          Reset progress
+        </button>
+
+        @if (confirmingReset()) {
+          <div id="reset-confirmation" class="reset-confirmation">
+            <p id="reset-warning">
+              Start at level 1 again. Shrooms, XP and purchases
+              {{ account.userId() ? 'linked to this account' : 'saved on this device' }} will be erased.
+            </p>
+            <div class="account-actions">
+              <button
+                class="account-secondary"
+                type="button"
+                [disabled]="actionsBusy()"
+                (click)="toggleResetConfirmation(); resetButton.focus()"
+              >
+                Cancel
+              </button>
+              <button
+                class="account-danger"
+                type="button"
+                aria-describedby="reset-warning"
+                [disabled]="actionsBusy() || game.progressLoading()"
+                (click)="resetProgress()"
+              >
+                Confirm reset
+              </button>
+            </div>
+          </div>
+        }
+
+        <p class="reset-status" role="status">{{ game.progressResetting() ? 'Resetting progress…' : resetMessage() }}</p>
+      </div>
+
+      @if (accountError()) {
+        <p class="account-error" role="alert">{{ accountError() }}</p>
+      }
+    </section>
+  </main>
+</ion-content>

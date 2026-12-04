@@ -6,6 +6,12 @@ const imageStore = 'forestImages';
 const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const maxImageSize = 5 * 1024 * 1024;
 
+export function validateForestPhoto(image: Blob): void {
+  if (!imageTypes.includes(image.type) || image.size === 0 || image.size > maxImageSize) {
+    throw new Error('Choose a JPG, PNG, or WebP image up to 5 MB.');
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class ForestImageService {
   private readonly auth = inject(FirebaseAuthService);
@@ -23,10 +29,7 @@ export class ForestImageService {
 
   async saveCustomImage(image: Blob): Promise<void> {
     const uid = this.requireUserId();
-    if (!imageTypes.includes(image.type) || image.size === 0 || image.size > maxImageSize) {
-      throw new Error('Choose a JPG, PNG, or WebP image up to 5 MB.');
-    }
-
+    validateForestPhoto(image);
     await this.withImageStore('readwrite', (store) => store.put(image, uid));
   }
 
