@@ -16,24 +16,28 @@
     @for (offer of offers(); track offer.id) {
       @let price = offer.price;
       @let affordable = price !== null && !game.progressLoading() && game.points() >= price;
-      <li class="offer" [class.affordable]="affordable" [class.just-purchased]="offer.receipts.length > 0">
-        <img class="offer-image" [appGameImage]="offer.image" alt="" />
+      <li
+        class="offer"
+        [attr.data-item]="offer.id"
+        [class.affordable]="affordable"
+        [class.just-purchased]="offer.receipts.length > 0"
+      >
+        <button
+          class="offer-art"
+          type="button"
+          [attr.aria-label]="(userId() ? 'Choose photo for ' : 'Sign in to choose a photo for ') + offer.name"
+          [title]="userId() ? 'Choose photo' : 'Sign in to choose a photo'"
+          [disabled]="photoSaving() || shopImages.loading()"
+          (click)="choosePhoto(offer, shopPhotoInput)"
+        >
+          <img class="offer-image" [appGameImage]="offer.image" alt="" draggable="false" />
+        </button>
         <div class="offer-copy">
           <h3>{{ offer.name }}</h3>
           <p>{{ offer.description }}</p>
         </div>
         <div class="offer-actions">
           <span class="owned" [title]="offer.owned + ' owned'">×{{ offer.owned | gameNumber }}</span>
-          <button
-            class="offer-photo"
-            type="button"
-            [attr.aria-label]="(userId() ? 'Choose photo for ' : 'Sign in to choose a photo for ') + offer.name"
-            [title]="userId() ? 'Choose photo' : 'Sign in to choose a photo'"
-            [disabled]="photoSaving() || shopImages.loading()"
-            (click)="choosePhoto(offer, shopPhotoInput)"
-          >
-            <ion-icon name="image-outline" aria-hidden="true"></ion-icon>
-          </button>
           <button
             class="offer-price"
             type="button"

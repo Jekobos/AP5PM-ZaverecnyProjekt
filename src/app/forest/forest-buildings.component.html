@@ -3,7 +3,7 @@
 
   <div class="building-rows">
     @for (building of buildings(); track building.id) {
-      <article class="building-row" [attr.data-effect]="building.effect">
+      <article class="building-row" [attr.data-effect]="building.effect" [attr.data-item]="building.id">
         <header class="building-details">
           <h3>{{ building.name }}</h3>
           <span class="building-count" [title]="building.owned + ' owned'">×{{ building.owned | gameNumber }}</span>

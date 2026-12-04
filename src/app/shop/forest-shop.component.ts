@@ -1,8 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { IonIcon } from '@ionic/angular';
-import { addIcons } from 'ionicons';
-import { imageOutline } from 'ionicons/icons';
 import { FirebaseAuthService } from '../services/firebase-auth.service';
 import { GameAudioService } from '../services/game-audio.service';
 import { GameService } from '../services/game.service';
@@ -20,7 +17,7 @@ type PurchaseReceipt = {
   selector: 'app-forest-shop',
   templateUrl: './forest-shop.component.html',
   styleUrl: './forest-shop.component.scss',
-  imports: [GameImageDirective, GameNumberPipe, IonIcon],
+  imports: [GameImageDirective, GameNumberPipe],
 })
 export class ForestShopComponent {
   private readonly audio = inject(GameAudioService);
@@ -50,7 +47,6 @@ export class ForestShopComponent {
   });
 
   constructor() {
-    addIcons({ imageOutline });
     effect(() => {
       if (this.game.xp() === 0) {
         this.shopMessage.set('');

@@ -70,7 +70,12 @@
 }
 
 .building-details p {
-  grid-column: 1 / -1;
+  grid-column: 1;
+}
+
+.building-details > .building-count {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 .building-count {
@@ -82,6 +87,7 @@
   color: var(--shroom-accent);
   font-size: 0.79rem;
   font-weight: 900;
+  text-align: center;
 }
 
 .building-trail {
@@ -119,6 +125,14 @@
   object-fit: contain;
   filter: drop-shadow(1px 5px 3px #0c170dd9);
   animation: building-arrive 370ms ease-out both;
+}
+
+.building-row[data-item='forest-grove'] .building-sprite {
+  width: auto;
+  max-width: var(--sprite-width);
+  max-height: var(--sprite-size);
+  aspect-ratio: auto;
+  border-radius: 8px;
 }
 
 .building-sprite:nth-child(even) {

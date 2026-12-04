@@ -6,7 +6,7 @@
   place-items: center;
   width: min(94%, calc(375px + var(--extra-rings) * 90px));
   aspect-ratio: 1;
-  margin-block: 9px 5px;
+  margin-block: auto;
 }
 
 .clearing::before {
